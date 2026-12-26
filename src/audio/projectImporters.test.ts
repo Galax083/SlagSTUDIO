@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  importExternalProjectFiles,
+  parseBinaryPlist,
   parseFlpBuffer,
   parseLogicMetaDataPlist,
   parseMidiBuffer,
@@ -58,6 +60,120 @@ function makeMinimalFlp(bpm: number, title: string, channelName: string): ArrayB
   return buf;
 }
 
+/** Build a genuine Apple Binary Property List (bplist00) containing Logic Pro metadata */
+function makeMinimalBinaryPlist(bpmFloat: number, songKey: string, tracks: number): ArrayBuffer {
+  const objects: Uint8Array[] = [];
+
+  const encAscii = (s: string): Uint8Array => {
+    const out = new Uint8Array(1 + s.length);
+    out[0] = 0x50 | s.length;
+    for (let i = 0; i < s.length; i++) out[1 + i] = s.charCodeAt(i);
+    return out;
+  };
+  const encFloat64 = (n: number): Uint8Array => {
+    const out = new Uint8Array(9);
+    out[0] = 0x23;
+    new DataView(out.buffer).setFloat64(1, n, false);
+    return out;
+  };
+  const encInt1 = (n: number): Uint8Array => new Uint8Array([0x10, n & 0xff]);
+
+  // 0: root dict with 3 keys -> refs [1, 2, 3], vals [4, 5, 6]
+  objects.push(new Uint8Array([0xd3, 1, 2, 3, 4, 5, 6]));
+  objects.push(encAscii('BeatsPerMinute')); // 1
+  objects.push(encAscii('SongKey')); // 2
+  objects.push(encAscii('NumberOfTracks')); // 3
+  objects.push(encFloat64(bpmFloat)); // 4
+  objects.push(encAscii(songKey)); // 5
+  objects.push(encInt1(tracks)); // 6
+
+  const header = new TextEncoder().encode('bplist00');
+  const offsets: number[] = [];
+  let cursor = header.length;
+  for (const obj of objects) {
+    offsets.push(cursor);
+    cursor += obj.length;
+  }
+
+  const offsetTableOffset = cursor;
+  const trailer = new Uint8Array(32);
+  const tv = new DataView(trailer.buffer);
+  trailer[6] = 1; // offsetIntSize = 1 byte
+  trailer[7] = 1; // objectRefSize = 1 byte
+  tv.setUint32(12, objects.length, false); // numObjects (low 32)
+  tv.setUint32(20, 0, false); // topObject = 0
+  tv.setUint32(28, offsetTableOffset, false); // offsetTableOffset (low 32)
+
+  const totalLen = cursor + offsets.length + 32;
+  const result = new Uint8Array(totalLen);
+  result.set(header, 0);
+  let p = header.length;
+  for (const obj of objects) {
+    result.set(obj, p);
+    p += obj.length;
+  }
+  for (const off of offsets) {
+    result[p++] = off;
+  }
+  result.set(trailer, p);
+  return result.buffer;
+}
+
+/** Build a valid Stored (method 0) ZIP archive from entries */
+function makeStoredZip(entries: Array<{ name: string; data: Uint8Array }>): ArrayBuffer {
+  const localParts: Uint8Array[] = [];
+  const cdParts: Uint8Array[] = [];
+  let offset = 0;
+
+  for (const ent of entries) {
+    const nameBytes = new TextEncoder().encode(ent.name);
+    const lfh = new Uint8Array(30 + nameBytes.length);
+    const lv = new DataView(lfh.buffer);
+    lv.setUint32(0, 0x04034b50, true);
+    lv.setUint16(4, 20, true);
+    lv.setUint16(8, 0, true); // store
+    lv.setUint32(18, ent.data.length, true);
+    lv.setUint32(22, ent.data.length, true);
+    lv.setUint16(26, nameBytes.length, true);
+    lfh.set(nameBytes, 30);
+
+    const cdh = new Uint8Array(46 + nameBytes.length);
+    const cv = new DataView(cdh.buffer);
+    cv.setUint32(0, 0x02014b50, true);
+    cv.setUint16(4, 20, true);
+    cv.setUint16(6, 20, true);
+    cv.setUint16(10, 0, true); // store
+    cv.setUint32(20, ent.data.length, true);
+    cv.setUint32(24, ent.data.length, true);
+    cv.setUint16(28, nameBytes.length, true);
+    cv.setUint32(42, offset, true);
+    cdh.set(nameBytes, 46);
+
+    localParts.push(lfh, ent.data);
+    cdParts.push(cdh);
+    offset += lfh.length + ent.data.length;
+  }
+
+  const cdOffset = offset;
+  const cdSize = cdParts.reduce((s, p) => s + p.length, 0);
+  const eocd = new Uint8Array(22);
+  const ev = new DataView(eocd.buffer);
+  ev.setUint32(0, 0x06054b50, true);
+  ev.setUint16(8, entries.length, true);
+  ev.setUint16(10, entries.length, true);
+  ev.setUint32(12, cdSize, true);
+  ev.setUint32(16, cdOffset, true);
+
+  const total = cdOffset + cdSize + 22;
+  const out = new Uint8Array(total);
+  let pos = 0;
+  for (const part of [...localParts, ...cdParts, eocd]) {
+    out.set(part, pos);
+    pos += part.length;
+  }
+  return out.buffer;
+}
+
 test('parseFlpBuffer extracts tempo, title, channel, pattern, and Piano Roll notes from binary .flp', () => {
   const flp = makeMinimalFlp(134, 'Trap Roma', '808 Sub Bass');
   const res = parseFlpBuffer(flp, 'trap_roma.flp');
@@ -71,6 +187,64 @@ test('parseFlpBuffer extracts tempo, title, channel, pattern, and Piano Roll not
   const importedNotes = res.project.patterns[0].channels[res.project.channels[0].id].notes;
   assert.equal(importedNotes[0].pitch, 60);
   assert.equal(importedNotes[0].duration, 4);
+});
+
+test('parseFlpBuffer decodes sample filenames (Event 196), drum steps (tickLen=0), and 4-bar 64-step notes without truncation', () => {
+  const dt: number[] = [];
+  const pushStr = (id: number, str: string) => {
+    const b = Array.from(str).map((c) => c.charCodeAt(0)).concat(0);
+    dt.push(id, b.length, ...b);
+  };
+  const tVal = 142_000;
+  dt.push(156, tVal & 0xff, (tVal >> 8) & 0xff, (tVal >> 16) & 0xff, (tVal >> 24) & 0xff);
+  pushStr(194, 'Drill Milano');
+  // Channel 0: Sampler Kick with NO custom ChanName, only SampleFileName (Event 196)
+  dt.push(64, 0, 0);
+  pushStr(196, 'C:\\FL\\Packs\\Drums\\808_Kick_Hard.wav');
+  // Channel 1: Piano Lead
+  dt.push(64, 1, 0);
+  pushStr(203, 'Dark Piano');
+  // Pattern 1
+  dt.push(65, 1, 0);
+  pushStr(193, 'Main 4 Bars');
+  // Event 224: 2 records (48 bytes): 1 step hit (tickLen=0) on Kick ch 0 at step 0, and 1 Piano Roll note on ch 1 at step 48 (bar 4!)
+  const recs = new Uint8Array(48);
+  const rv = new DataView(recs.buffer);
+  // Record 0: Kick step hit at tick 0, len 0
+  rv.setUint32(0, 0, true);
+  rv.setUint16(6, 0, true);
+  rv.setUint32(8, 0, true);
+  rv.setUint16(12, 60, true);
+  recs[21] = 120;
+  // Record 1: Piano note at step 48 (tick = 48 * 24 = 1152 at PPQ 96), len 96 (4 steps), pitch 67
+  rv.setUint32(24 + 0, 1152, true);
+  rv.setUint16(24 + 6, 1, true);
+  rv.setUint32(24 + 8, 96, true);
+  rv.setUint16(24 + 12, 67, true);
+  recs[24 + 21] = 100;
+  dt.push(224, 48, ...recs);
+
+  const buf = new ArrayBuffer(22 + dt.length);
+  const view = new DataView(buf);
+  const u8 = new Uint8Array(buf);
+  u8.set([0x46, 0x4c, 0x68, 0x64], 0);
+  view.setUint32(4, 6, true);
+  view.setUint16(12, 96, true);
+  u8.set([0x46, 0x4c, 0x64, 0x74], 14);
+  view.setUint32(18, dt.length, true);
+  u8.set(dt, 22);
+
+  const res = parseFlpBuffer(buf, 'drill.flp');
+  assert.equal(res.project.bpm, 142);
+  assert.equal(res.project.channels[0].name, '808 Kick Hard');
+  assert.equal(res.project.channels[0].type, 'drum');
+  assert.equal(res.project.channels[0].drumKind, 'kick');
+  assert.equal(res.project.patterns[0].lengthSteps, 64);
+  assert.equal(res.project.patterns[0].channels[res.project.channels[0].id].steps[0].active, true);
+  const pianoNotes = res.project.patterns[0].channels[res.project.channels[1].id].notes;
+  assert.equal(pianoNotes.length, 1);
+  assert.equal(pianoNotes[0].startStep, 48);
+  assert.equal(pianoNotes[0].pitch, 67);
 });
 
 test('parseLogicMetaDataPlist parses Logic Pro XML MetaData.plist tempo, key, signature, and instruments', () => {
@@ -102,6 +276,49 @@ test('parseLogicMetaDataPlist parses Logic Pro XML MetaData.plist tempo, key, si
   assert.equal(res.project.channels[1].name, 'Warm Pad');
 });
 
+test('parseBinaryPlist & parseLogicMetaDataPlist decode modern Apple binary bplist00 MetaData.plist', () => {
+  const bplistBuf = makeMinimalBinaryPlist(129.6, 'Ebm', 6);
+  const parsedObj = parseBinaryPlist(bplistBuf) as Record<string, unknown>;
+  assert.ok(parsedObj);
+  assert.equal(Math.round(Number(parsedObj.BeatsPerMinute)), 130);
+  assert.equal(parsedObj.SongKey, 'Ebm');
+  assert.equal(parsedObj.NumberOfTracks, 6);
+
+  const res = parseLogicMetaDataPlist(bplistBuf, 'Logic Binary Test');
+  assert.equal(res.project.bpm, 130);
+  assert.equal(res.project.rootNote, 3); // D# / Eb
+  assert.equal(res.project.scale, 'minor');
+  assert.equal(res.project.channels.length, 6);
+});
+
+test('importExternalProjectFiles prioritizes MetaData.plist over DisplayState.plist inside .logicx folders and unpacks .zip', async () => {
+  const displayState = new File(['<plist><dict><key>Zoom</key><integer>5</integer></dict></plist>'], 'DisplayState.plist');
+  Object.defineProperty(displayState, 'webkitRelativePath', {
+    value: 'Estate.logicx/Alternatives/000/DisplayState.plist',
+  });
+  const metaData = new File([makeMinimalBinaryPlist(115, 'Gm', 5)], 'MetaData.plist');
+  Object.defineProperty(metaData, 'webkitRelativePath', {
+    value: 'Estate.logicx/Alternatives/000/MetaData.plist',
+  });
+
+  const logicRes = await importExternalProjectFiles([displayState, metaData]);
+  assert.equal(logicRes.report.format, 'logic');
+  assert.equal(logicRes.project.name, 'Estate');
+  assert.equal(logicRes.project.bpm, 115);
+  assert.equal(logicRes.project.rootNote, 7); // G
+  assert.equal(logicRes.project.channels.length, 5);
+
+  // Now verify FL Studio .zip looped package extraction
+  const flpBuf = makeMinimalFlp(150, 'Zipped Beat', 'Lead FM');
+  const zipBuf = makeStoredZip([{ name: 'ZippedBeat/Zipped Beat.flp', data: new Uint8Array(flpBuf) }]);
+  const zipFile = new File([zipBuf], 'ZippedBeat.zip', { type: 'application/zip' });
+  const zipRes = await importExternalProjectFiles([zipFile]);
+  assert.equal(zipRes.report.format, 'flp');
+  assert.equal(zipRes.project.name, 'Zipped Beat');
+  assert.equal(zipRes.project.bpm, 150);
+  assert.equal(zipRes.report.noteCount, 1);
+});
+
 test('parseMidiBuffer round-trips SlagStudio exported MIDI accurately', () => {
   const source = DEMO_PROJECTS[0];
   const midiBytes = encodeProjectToMidi(source, source.patterns[0]);
@@ -111,3 +328,48 @@ test('parseMidiBuffer round-trips SlagStudio exported MIDI accurately', () => {
   assert.ok(res.project.channels.length >= 4);
   assert.ok(res.report.noteCount >= 10);
 });
+
+test('parseLogicMetaDataPlist accurately maps flat keys (Bb, Eb, Db, Ab) and decimal real BPM', () => {
+  const cases: Array<[string, number, 'minor' | 'major']> = [
+    ['Bbm', 10, 'minor'],
+    ['Eb', 3, 'major'],
+    ['Dbm', 1, 'minor'],
+    ['Ab', 8, 'major'],
+    ['Gb', 6, 'major'],
+  ];
+
+  for (const [keyStr, expectedRoot, expectedScale] of cases) {
+    const xml = `<plist><dict>
+      <key>BeatsPerMinute</key><real>127.6</real>
+      <key>SongKey</key><string>${keyStr}</string>
+    </dict></plist>`;
+    const res = parseLogicMetaDataPlist(xml, `Key ${keyStr}`);
+    assert.equal(res.project.bpm, 128);
+    assert.equal(res.project.rootNote, expectedRoot, `Failed root for ${keyStr}`);
+    assert.equal(res.project.scale, expectedScale, `Failed scale for ${keyStr}`);
+  }
+});
+
+test('parseLogicMetaDataPlist merges companion MIDI notes with Logic metadata', () => {
+  const source = DEMO_PROJECTS[0];
+  const midiBytes = encodeProjectToMidi(source, source.patterns[0]);
+  const midiRes = parseMidiBuffer(midiBytes.buffer, 'logic_tracks.mid');
+  const xml = `<plist><dict>
+    <key>BeatsPerMinute</key><integer>132</integer>
+    <key>SongKey</key><string>Fm</string>
+  </dict></plist>`;
+  const merged = parseLogicMetaDataPlist(xml, 'Progetto Completo Logic', midiRes);
+  assert.equal(merged.report.format, 'logic');
+  assert.equal(merged.project.bpm, 132);
+  assert.equal(merged.project.rootNote, 5); // F
+  assert.equal(merged.project.scale, 'minor');
+  assert.equal(merged.report.noteCount, midiRes.report.noteCount);
+});
+
+test('parseFlpBuffer and parseMidiBuffer throw clear errors on corrupted headers', () => {
+  const garbage = new TextEncoder().encode('NOT_A_VALID_DAW_FILE').buffer;
+  assert.throws(() => parseFlpBuffer(garbage, 'bad.flp'));
+  assert.throws(() => parseMidiBuffer(garbage, 'bad.mid'));
+});
+
+

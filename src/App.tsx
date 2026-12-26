@@ -119,8 +119,8 @@ export default function App() {
 
   // Sync live changes to Web Audio engine
   useEffect(() => {
-    audioEngine.updateProject(project, activePattern.id, transportMode, metronome);
-  }, [project, activePattern.id, transportMode, metronome]);
+    audioEngine.updateProject(project, activePattern.id, transportMode, metronome, cycleEnabled);
+  }, [project, activePattern.id, transportMode, metronome, cycleEnabled]);
 
   const commitProject = useCallback((updater: (prev: ProjectData) => ProjectData) => {
     setProject((prev) => {
@@ -179,10 +179,11 @@ export default function App() {
         (step, bar) => {
           setCurrentStep(step);
           setCurrentBar(bar);
-        }
+        },
+        cycleEnabled
       );
     }
-  }, [isPlaying, activePattern.id, transportMode, metronome, currentBar, currentStep]);
+  }, [isPlaying, activePattern.id, transportMode, metronome, currentBar, currentStep, cycleEnabled]);
 
   const handleStop = useCallback(() => {
     audioEngine.stop();
@@ -200,6 +201,14 @@ export default function App() {
   // Logic Pro authentic keyboard shortcuts (Space, Y, I, E, D, X, B, C, K, Ctrl+Z/Y, Musical Typing)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (modalOpen) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          setModalOpen(false);
+        }
+        return;
+      }
+
       const tag = (e.target as HTMLElement)?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -263,6 +272,7 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [
+    modalOpen,
     handleTogglePlay,
     handleUndo,
     handleRedo,
@@ -278,9 +288,48 @@ export default function App() {
     setFuture([]);
     const cloned = cloneProject(nextProj);
     setProject(cloned);
-    setActivePatternId(cloned.patterns[0]?.id ?? 'pat_1');
+
+    // Focus the first pattern that actually contains notes or drum steps
+    const richestPattern =
+      cloned.patterns.find((p) =>
+        Object.values(p.channels).some(
+          (pc) => pc.notes.length > 0 || pc.steps.some((s) => s.active)
+        )
+      ) ?? cloned.patterns[0];
+
+    setActivePatternId(richestPattern?.id ?? 'pat_1');
+
+    // Focus the channel with the most notes (or active steps) in that pattern
+    let bestChId: string | null = null;
+    let bestNoteCount = 0;
+    let bestStepCount = 0;
+    if (richestPattern) {
+      for (const ch of cloned.channels) {
+        const pc = richestPattern.channels[ch.id];
+        if (!pc) continue;
+        if (pc.notes.length > bestNoteCount) {
+          bestNoteCount = pc.notes.length;
+          bestChId = ch.id;
+        }
+        const activeSteps = pc.steps.filter((s) => s.active).length;
+        if (activeSteps > bestStepCount) {
+          bestStepCount = activeSteps;
+          if (bestNoteCount === 0) bestChId = ch.id;
+        }
+      }
+    }
+
     const firstSynth = cloned.channels.find((c) => c.type === 'synth');
-    setSelectedChannelId(firstSynth?.id ?? cloned.channels[0]?.id ?? 'ch_kick');
+    setSelectedChannelId(bestChId ?? firstSynth?.id ?? cloned.channels[0]?.id ?? 'ch_kick');
+
+    if (bestNoteCount > 0) {
+      setBottomEditor('pianoroll');
+      setBottomOpen(true);
+    } else if (bestStepCount > 0) {
+      setBottomEditor('sequencer');
+      setBottomOpen(true);
+    }
+
     setCurrentStep(0);
     setCurrentBar(0);
   };

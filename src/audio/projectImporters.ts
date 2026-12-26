@@ -6,13 +6,16 @@ import type {
   PlaylistClip,
   ProjectData,
 } from '../types/daw';
-import {
-  CHANNEL_COLORS,
-  DEFAULT_FX,
-  SYNTH_PRESETS,
-} from '../data/presets';
+import { CHANNEL_COLORS, DEFAULT_FX, SYNTH_PRESETS } from '../data/presets';
 import { createEmptyPatternChannel, createEmptySteps, validateProjectJson } from '../utils/storage';
 import { NOTE_NAMES } from './musicTheory';
+
+export interface ImportedTrackSummary {
+  name: string;
+  type: 'drum' | 'synth';
+  noteCount: number;
+  stepCount: number;
+}
 
 export interface ImportReport {
   format: 'flp' | 'logic' | 'midi' | 'slag';
@@ -22,6 +25,7 @@ export interface ImportReport {
   noteCount: number;
   patternCount: number;
   notes: string[];
+  tracks?: ImportedTrackSummary[];
 }
 
 export interface ImportResult {
@@ -29,56 +33,66 @@ export interface ImportResult {
   report: ImportReport;
 }
 
+interface VirtualFile {
+  name: string;
+  path: string;
+  arrayBuffer: () => Promise<ArrayBuffer>;
+  text: () => Promise<string>;
+}
+
 // ---------------------------------------------------------------------------
 // Helpers: Smart instrument classification from track / channel name
 // ---------------------------------------------------------------------------
 
-function inferChannelKind(name: string, isDrumMidiChannel = false): {
+function inferChannelKind(
+  name: string,
+  isDrumMidiChannel = false
+): {
   type: 'drum' | 'synth';
   drumKind?: DrumKind;
   presetKey: keyof typeof SYNTH_PRESETS;
 } {
   const lower = name.toLowerCase();
-  if (/(kick|cassa|bd|bass\s*drum)/.test(lower)) {
+  if (/(kick|cassa|\bbd\b|bass\s*drum|\bkik\b)/.test(lower)) {
     return { type: 'drum', drumKind: 'kick', presetKey: 'drum_default' };
   }
-  if (/(snare|rullante|sd)/.test(lower)) {
+  if (/(snare|rullante|\bsd\b|\bsnr\b)/.test(lower)) {
     return { type: 'drum', drumKind: 'snare', presetKey: 'drum_default' };
   }
-  if (/(clap|handclap)/.test(lower)) {
+  if (/(\bclap\b|handclap|\bclp\b)/.test(lower)) {
     return { type: 'drum', drumKind: 'clap', presetKey: 'drum_default' };
   }
-  if (/(open\s*hat|oh|open\s*hi)/.test(lower)) {
+  if (/(open\s*hat|\boh\b|open\s*hi|\bohat\b)/.test(lower)) {
     return { type: 'drum', drumKind: 'openhat', presetKey: 'drum_default' };
   }
-  if (/(hat|hh|hi-?hat|shaker)/.test(lower)) {
+  if (/(\bhi-?hat\b|\bhats?\b|\bhh\b|shaker|\bchh\b)/.test(lower)) {
     return { type: 'drum', drumKind: 'hihat', presetKey: 'drum_default' };
   }
-  if (/(rim|wood|clave|perc)/.test(lower)) {
+  if (/(\brim(shot)?\b|woodblock|clave|\bperc\b|cowbell|\bsnap\b)/.test(lower)) {
     return { type: 'drum', drumKind: 'rim', presetKey: 'drum_default' };
   }
-  if (/(tom|conga|bongo)/.test(lower)) {
+  if (/(\btoms?\b|conga|bongo)/.test(lower)) {
     return { type: 'drum', drumKind: 'tom', presetKey: 'drum_default' };
   }
-  if (/(crash|cymbal|ride|piatto)/.test(lower)) {
+  if (/(crash|cymbal|\bride\b|piatto|\bcym\b)/.test(lower)) {
     return { type: 'drum', drumKind: 'crash', presetKey: 'drum_default' };
   }
-  if (isDrumMidiChannel || /(drum|kit|batteria|808\s*kit)/.test(lower)) {
+  if (isDrumMidiChannel || /(drum|\bkit\b|batteria|808\s*kit|\bfpc\b)/.test(lower)) {
     return { type: 'drum', drumKind: 'kick', presetKey: 'drum_default' };
   }
-  if (/(808|sub|bass|basso)/.test(lower)) {
+  if (/(808|\bsub\b|bass|basso|reese)/.test(lower)) {
     return { type: 'synth', presetKey: 'bass_808' };
   }
-  if (/(acid|303|saw)/.test(lower)) {
+  if (/(acid|303|\bsaw\b)/.test(lower)) {
     return { type: 'synth', presetKey: 'acid_bass' };
   }
-  if (/(pad|string|choir|atmos|ambient|orchestra)/.test(lower)) {
+  if (/(\bpad\b|string|choir|atmos|ambient|orchestra|violin|cello)/.test(lower)) {
     return { type: 'synth', presetKey: 'warm_pad' };
   }
-  if (/(piano|rhodes|keys|ep|organ|clav)/.test(lower)) {
+  if (/(piano|rhodes|keys|\bep\b|e\.?piano|organ|clav|fl\s*keys|grand)/.test(lower)) {
     return { type: 'synth', presetKey: 'piano_keys' };
   }
-  if (/(lead|brass|synth|fm)/.test(lower)) {
+  if (/(lead|brass|synth|\bfm\b|bell|flute|\bsax\b|guitar|chitarra)/.test(lower)) {
     return { type: 'synth', presetKey: 'lead_keys' };
   }
   return { type: 'synth', presetKey: 'pluck_arp' };
@@ -98,7 +112,7 @@ function createChannelFromName(
     type: inferred.type,
     drumKind: inferred.drumKind,
     color,
-    volume: inferred.type === 'drum' ? 0.85 : 0.7,
+    volume: inferred.type === 'drum' ? 0.85 : 0.72,
     pan: 0,
     muted: false,
     solo: false,
@@ -120,14 +134,38 @@ function buildMasterDefaults() {
   };
 }
 
+function summarizeTracks(project: ProjectData): ImportedTrackSummary[] {
+  return project.channels.map((ch) => {
+    let noteCount = 0;
+    let stepCount = 0;
+    for (const pat of project.patterns) {
+      const pc = pat.channels[ch.id];
+      if (!pc) continue;
+      noteCount += pc.notes.length;
+      stepCount += pc.steps.filter((s) => s.active).length;
+    }
+    return { name: ch.name, type: ch.type, noteCount, stepCount };
+  });
+}
+
+function cleanSampleFileName(raw: string): string {
+  const base = raw
+    .replace(/^.*[\\/]/, '')
+    .replace(/\.(wav|mp3|ogg|flac|aif|aiff|caf|exs|cst|patch|fst)$/i, '')
+    .replace(/[_-]+/g, ' ')
+    .trim();
+  return base.slice(0, 32);
+}
+
 function decodeFlString(bytes: Uint8Array): string {
   if (bytes.length === 0) return '';
-  // FL Studio 12+ uses UTF-16LE null-terminated strings for many text events
   let zeroHighBytes = 0;
+  let pairs = 0;
   for (let i = 1; i < bytes.length; i += 2) {
+    pairs++;
     if (bytes[i] === 0) zeroHighBytes++;
   }
-  const looksUtf16 = bytes.length >= 2 && bytes.length % 2 === 0 && zeroHighBytes >= bytes.length / 4;
+  const looksUtf16 = bytes.length >= 2 && pairs > 0 && zeroHighBytes >= Math.ceil(pairs * 0.5);
   let str = '';
   if (looksUtf16) {
     for (let i = 0; i + 1 < bytes.length; i += 2) {
@@ -145,7 +183,323 @@ function decodeFlString(bytes: Uint8Array): string {
 }
 
 // ---------------------------------------------------------------------------
-// 1. Standard MIDI (.mid) Binary Parser (SMF Format 0 & 1)
+// 0. Zero-Dependency ZIP Extractor (FL Studio .zip & zipped .logicx.zip)
+// ---------------------------------------------------------------------------
+
+async function inflateRawBytes(compressed: Uint8Array): Promise<Uint8Array> {
+  if (typeof DecompressionStream !== 'undefined') {
+    const ds = new DecompressionStream('deflate-raw');
+    const writer = ds.writable.getWriter();
+    const copy = new Uint8Array(compressed.byteLength);
+    copy.set(compressed);
+    const writePromise = writer.write(copy).then(() => writer.close());
+    const reader = ds.readable.getReader();
+    const chunks: Uint8Array[] = [];
+    let total = 0;
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) {
+        chunks.push(value);
+        total += value.byteLength;
+      }
+    }
+    await writePromise;
+    const out = new Uint8Array(total);
+    let offset = 0;
+    for (const c of chunks) {
+      out.set(c, offset);
+      offset += c.byteLength;
+    }
+    return out;
+  }
+
+  // Fallback for Node test environments without global DecompressionStream
+  const zlib = await import('node:zlib');
+  const buf = zlib.inflateRawSync(compressed);
+  return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
+}
+
+export async function extractZipEntries(buffer: ArrayBuffer): Promise<VirtualFile[]> {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+  if (bytes.length < 22) return [];
+
+  // Find End of Central Directory (PK\x05\x06)
+  let eocdOffset = -1;
+  const minOffset = Math.max(0, bytes.length - 65557);
+  for (let i = bytes.length - 22; i >= minOffset; i--) {
+    if (
+      bytes[i] === 0x50 &&
+      bytes[i + 1] === 0x4b &&
+      bytes[i + 2] === 0x05 &&
+      bytes[i + 3] === 0x06
+    ) {
+      eocdOffset = i;
+      break;
+    }
+  }
+  if (eocdOffset < 0) return [];
+
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  const cdOffset = view.getUint32(eocdOffset + 16, true);
+  const decoder = new TextDecoder('utf-8');
+  const results: VirtualFile[] = [];
+
+  let ptr = cdOffset;
+  for (let idx = 0; idx < totalEntries && ptr + 46 <= bytes.length; idx++) {
+    if (
+      bytes[ptr] !== 0x50 ||
+      bytes[ptr + 1] !== 0x4b ||
+      bytes[ptr + 2] !== 0x01 ||
+      bytes[ptr + 3] !== 0x02
+    ) {
+      break;
+    }
+    const method = view.getUint16(ptr + 10, true);
+    const compSize = view.getUint32(ptr + 20, true);
+    const nameLen = view.getUint16(ptr + 28, true);
+    const extraLen = view.getUint16(ptr + 30, true);
+    const commentLen = view.getUint16(ptr + 32, true);
+    const localHeaderOffset = view.getUint32(ptr + 42, true);
+
+    const fullPath = decoder.decode(bytes.subarray(ptr + 46, ptr + 46 + nameLen));
+    ptr += 46 + nameLen + extraLen + commentLen;
+
+    // Skip directories and macOS __MACOSX resource forks
+    if (fullPath.endsWith('/') || fullPath.includes('__MACOSX/')) continue;
+
+    // Only extract relevant project files (avoid decoding 200MB audio stems needlessly)
+    if (!/\.(flp|mid|midi|plist|json)$/i.test(fullPath) && !/(^|\/)ProjectData$/i.test(fullPath)) {
+      continue;
+    }
+
+    if (localHeaderOffset + 30 > bytes.length) continue;
+    const localNameLen = view.getUint16(localHeaderOffset + 26, true);
+    const localExtraLen = view.getUint16(localHeaderOffset + 28, true);
+    const dataStart = localHeaderOffset + 30 + localNameLen + localExtraLen;
+    const dataEnd = dataStart + compSize;
+    if (dataEnd > bytes.length) continue;
+
+    const rawSlice = bytes.slice(dataStart, dataEnd);
+    const baseName = fullPath.split('/').pop() || fullPath;
+
+    let cachedBytes: Uint8Array | null = null;
+    const getBytes = async (): Promise<Uint8Array> => {
+      if (cachedBytes) return cachedBytes;
+      if (method === 0) {
+        cachedBytes = rawSlice;
+      } else if (method === 8) {
+        cachedBytes = await inflateRawBytes(rawSlice);
+      } else {
+        throw new Error(`Metodo ZIP non supportato (${method}) per ${baseName}.`);
+      }
+      return cachedBytes;
+    };
+
+    results.push({
+      name: baseName,
+      path: fullPath,
+      arrayBuffer: async () => {
+        const b = await getBytes();
+        return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+      },
+      text: async () => {
+        const b = await getBytes();
+        return new TextDecoder('utf-8').decode(b);
+      },
+    });
+  }
+
+  return results;
+}
+
+// ---------------------------------------------------------------------------
+// 1. Apple Binary Property List (bplist00) Decoder for modern Logic Pro
+// ---------------------------------------------------------------------------
+
+type PlistValue =
+  | null
+  | boolean
+  | number
+  | string
+  | Uint8Array
+  | PlistValue[]
+  | { [key: string]: PlistValue };
+
+function readBigEndianUInt(bytes: Uint8Array, offset: number, length: number): number {
+  let val = 0;
+  for (let i = 0; i < length; i++) {
+    val = val * 256 + bytes[offset + i];
+  }
+  return val;
+}
+
+export function parseBinaryPlist(buffer: ArrayBuffer): PlistValue | null {
+  const bytes = new Uint8Array(buffer);
+  if (bytes.length < 40) return null;
+  const header = String.fromCharCode(
+    bytes[0],
+    bytes[1],
+    bytes[2],
+    bytes[3],
+    bytes[4],
+    bytes[5]
+  );
+  if (header !== 'bplist') return null;
+
+  const trailer = bytes.length - 32;
+  const offsetIntSize = bytes[trailer + 6];
+  const objectRefSize = bytes[trailer + 7];
+  const numObjects = readBigEndianUInt(bytes, trailer + 8, 8);
+  const topObject = readBigEndianUInt(bytes, trailer + 16, 8);
+  const offsetTableOffset = readBigEndianUInt(bytes, trailer + 24, 8);
+
+  if (
+    offsetIntSize < 1 ||
+    offsetIntSize > 8 ||
+    objectRefSize < 1 ||
+    objectRefSize > 8 ||
+    offsetTableOffset >= trailer ||
+    numObjects <= 0
+  ) {
+    return null;
+  }
+
+  const view = new DataView(buffer);
+  const offsetTable: number[] = [];
+  for (let i = 0; i < numObjects; i++) {
+    const pos = offsetTableOffset + i * offsetIntSize;
+    if (pos + offsetIntSize > trailer) break;
+    offsetTable.push(readBigEndianUInt(bytes, pos, offsetIntSize));
+  }
+
+  const visited = new Set<number>();
+
+  const readLength = (markerLow: number, pos: number): { length: number; nextPos: number } => {
+    if (markerLow !== 0x0f) {
+      return { length: markerLow, nextPos: pos };
+    }
+    const intMarker = bytes[pos];
+    const intSize = 1 << (intMarker & 0x0f);
+    const length = readBigEndianUInt(bytes, pos + 1, intSize);
+    return { length, nextPos: pos + 1 + intSize };
+  };
+
+  const parseObj = (objIndex: number): PlistValue => {
+    if (objIndex < 0 || objIndex >= offsetTable.length || visited.has(objIndex)) return null;
+    visited.add(objIndex);
+    try {
+      const offset = offsetTable[objIndex];
+      if (offset >= bytes.length) return null;
+      const marker = bytes[offset];
+      const high = marker >> 4;
+      const low = marker & 0x0f;
+
+      if (high === 0x0) {
+        if (low === 0x08) return false;
+        if (low === 0x09) return true;
+        return null;
+      }
+
+      if (high === 0x1) {
+        // Integer (2^low bytes, big-endian)
+        const byteCount = 1 << low;
+        if (offset + 1 + byteCount > bytes.length) return 0;
+        if (byteCount === 8) {
+          // Signed 64-bit fallback using safe integer math
+          const hi = view.getInt32(offset + 1, false);
+          const lo = view.getUint32(offset + 5, false);
+          return hi * 4294967296 + lo;
+        }
+        return readBigEndianUInt(bytes, offset + 1, byteCount);
+      }
+
+      if (high === 0x2) {
+        // Real (IEEE 754 big-endian float32 or float64)
+        const byteCount = 1 << low;
+        if (offset + 1 + byteCount > bytes.length) return 0;
+        if (byteCount === 4) return view.getFloat32(offset + 1, false);
+        if (byteCount === 8) return view.getFloat64(offset + 1, false);
+        return 0;
+      }
+
+      if (high === 0x3) {
+        // Date (float64)
+        if (offset + 9 <= bytes.length) return view.getFloat64(offset + 1, false);
+        return 0;
+      }
+
+      if (high === 0x4) {
+        const { length, nextPos } = readLength(low, offset + 1);
+        return bytes.slice(nextPos, Math.min(bytes.length, nextPos + length));
+      }
+
+      if (high === 0x5) {
+        // ASCII string
+        const { length, nextPos } = readLength(low, offset + 1);
+        let s = '';
+        const limit = Math.min(bytes.length, nextPos + length);
+        for (let i = nextPos; i < limit; i++) {
+          s += String.fromCharCode(bytes[i]);
+        }
+        return s;
+      }
+
+      if (high === 0x6) {
+        // UTF-16BE string
+        const { length, nextPos } = readLength(low, offset + 1);
+        let s = '';
+        const limit = Math.min(bytes.length, nextPos + length * 2);
+        for (let i = nextPos; i + 1 < limit; i += 2) {
+          s += String.fromCharCode((bytes[i] << 8) | bytes[i + 1]);
+        }
+        return s;
+      }
+
+      if (high === 0xa || high === 0xc) {
+        // Array or Set
+        const { length, nextPos } = readLength(low, offset + 1);
+        const arr: PlistValue[] = [];
+        for (let i = 0; i < length; i++) {
+          const refPos = nextPos + i * objectRefSize;
+          if (refPos + objectRefSize > bytes.length) break;
+          const ref = readBigEndianUInt(bytes, refPos, objectRefSize);
+          arr.push(parseObj(ref));
+        }
+        return arr;
+      }
+
+      if (high === 0xd) {
+        // Dictionary
+        const { length, nextPos } = readLength(low, offset + 1);
+        const dict: { [key: string]: PlistValue } = {};
+        const valStart = nextPos + length * objectRefSize;
+        for (let i = 0; i < length; i++) {
+          const kPos = nextPos + i * objectRefSize;
+          const vPos = valStart + i * objectRefSize;
+          if (vPos + objectRefSize > bytes.length) break;
+          const kRef = readBigEndianUInt(bytes, kPos, objectRefSize);
+          const vRef = readBigEndianUInt(bytes, vPos, objectRefSize);
+          const keyVal = parseObj(kRef);
+          if (typeof keyVal === 'string') {
+            dict[keyVal] = parseObj(vRef);
+          }
+        }
+        return dict;
+      }
+
+      return null;
+    } finally {
+      visited.delete(objIndex);
+    }
+  };
+
+  return parseObj(topObject);
+}
+
+// ---------------------------------------------------------------------------
+// 2. Standard MIDI (.mid) Binary Parser (SMF Format 0 & 1)
 //    Compatible with exports from BOTH FL Studio and Logic Pro
 // ---------------------------------------------------------------------------
 
@@ -210,7 +564,7 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName = 'Progetto MIDI')
     let trackName = '';
     let drumHits = 0;
     let melodicHits = 0;
-    const activeNotes = new Map<string, { startTick: number; velocity: number }>();
+    const activeNotes = new Map<string, { startTick: number; velocity: number; pitch: number }>();
     const notes: NoteEvent[] = [];
 
     while (p < trackEnd) {
@@ -240,7 +594,7 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName = 'Progetto MIDI')
           }
         } else if (metaType === 0x58 && metaLen >= 2 && p + 1 < trackEnd) {
           timeSig = [bytes[p], Math.pow(2, bytes[p + 1])];
-        } else if (metaType === 0x03 && metaLen > 0) {
+        } else if ((metaType === 0x03 || metaType === 0x04) && metaLen > 0 && !trackName) {
           const slice = bytes.slice(p, Math.min(trackEnd, p + metaLen));
           trackName = decodeFlString(slice);
         }
@@ -258,7 +612,11 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName = 'Progetto MIDI')
         if (type === 0x90 && data2 > 0) {
           if (ch === 9) drumHits++;
           else melodicHits++;
-          activeNotes.set(`${ch}_${data1}`, { startTick: absTick, velocity: data2 / 127 });
+          activeNotes.set(`${ch}_${data1}`, {
+            startTick: absTick,
+            velocity: data2 / 127,
+            pitch: data1,
+          });
         } else if (type === 0x80 || (type === 0x90 && data2 === 0)) {
           const key = `${ch}_${data1}`;
           const open = activeNotes.get(key);
@@ -276,6 +634,19 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName = 'Progetto MIDI')
           }
         }
       }
+    }
+
+    // Close any hanging notes cleanly at track end
+    for (const open of activeNotes.values()) {
+      const startStep = (open.startTick / ppq) * 4;
+      const durSteps = Math.max(0.5, ((Math.max(absTick, open.startTick + ppq / 4) - open.startTick) / ppq) * 4);
+      notes.push({
+        id: `mid_${t}_${notes.length}`,
+        pitch: Math.max(24, Math.min(96, open.pitch)),
+        startStep: Math.round(startStep * 4) / 4,
+        duration: Math.round(durSteps * 4) / 4,
+        velocity: Math.max(0.15, Math.min(1, open.velocity)),
+      });
     }
 
     if (notes.length > 0) {
@@ -301,14 +672,13 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName = 'Progetto MIDI')
     16
   );
 
-  const totalBars = Math.max(2, Math.min(32, Math.ceil(maxStep / 16)));
+  const totalBars = Math.max(2, Math.min(64, Math.ceil(maxStep / 16)));
   const patternSteps = totalBars <= 2 ? Math.max(16, totalBars * 16) : 32;
 
-  const channels: Channel[] = parsedTracks.slice(0, 12).map((tr, idx) =>
-    createChannelFromName(`ch_mid_${idx}`, tr.name, idx, tr.isDrum)
-  );
+  const channels: Channel[] = parsedTracks
+    .slice(0, 24)
+    .map((tr, idx) => createChannelFromName(`ch_mid_${idx}`, tr.name, idx, tr.isDrum));
 
-  // Split multi-bar MIDI cleanly into 2-bar patterns for Logic Pro Regions
   const patterns: Pattern[] = [];
   const playlist: PlaylistClip[] = [];
   const barsPerPat = patternSteps / 16;
@@ -330,7 +700,7 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName = 'Progetto MIDI')
           ...n,
           id: `m_${pIdx}_${cIdx}_${ni}`,
           startStep: Math.round((n.startStep - stepOrigin) * 4) / 4,
-          duration: Math.min(patternSteps - (n.startStep - stepOrigin), n.duration),
+          duration: Math.max(0.25, Math.min(patternSteps - (n.startStep - stepOrigin), n.duration)),
         }));
       totalImportedNotes += sliceNotes.length;
       if (sliceNotes.length > 0) hasContent = true;
@@ -370,7 +740,7 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName = 'Progetto MIDI')
     scale: 'minor',
     playlistBars: Math.max(16, totalBars + 4),
     loopStartBar: 0,
-    loopEndBar: Math.min(16, totalBars),
+    loopEndBar: Math.min(32, totalBars),
     channels,
     patterns,
     playlist,
@@ -387,17 +757,32 @@ export function parseMidiBuffer(buffer: ArrayBuffer, fileName = 'Progetto MIDI')
       channelCount: channels.length,
       noteCount: totalImportedNotes,
       patternCount: patterns.length,
-      notes: [
-        `Importate ${channels.length} tracce MIDI (${totalImportedNotes} note) a ${bpm} BPM.`,
-      ],
+      notes: [`Importate ${channels.length} tracce MIDI (${totalImportedNotes} note) a ${bpm} BPM.`],
+      tracks: summarizeTracks(project),
     },
   };
 }
 
 // ---------------------------------------------------------------------------
-// 2. Binary FL Studio (.flp) Parser
-//    Parses FLhd header + FLdt TLV event stream (tempo, channels, patterns, notes)
+// 3. Binary FL Studio (.flp) Parser (FL Studio 11 / 12 / 20 / 21 / 2024)
+//    Parses FLhd + FLdt TLV events: tempo, channels, sample filenames,
+//    patterns, Piano Roll notes, Step Sequencer hits & Playlist arrangement
 // ---------------------------------------------------------------------------
+
+interface FlRawNote {
+  pitch: number;
+  startStep: number;
+  duration: number;
+  velocity: number;
+  isStepHit: boolean;
+}
+
+interface FlRawPlaylistItem {
+  patternIdx: number;
+  startBar: number;
+  lengthBars: number;
+  trackIndex: number;
+}
 
 export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): ImportResult {
   const bytes = new Uint8Array(buffer);
@@ -408,7 +793,9 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
   }
   const hd = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
   if (hd !== 'FLhd') {
-    throw new Error('Intestazione FL Studio (FLhd) non trovata. Verifica che sia un vero file .flp.');
+    throw new Error(
+      'Intestazione FL Studio (FLhd) non trovata. Verifica che sia un vero file .flp.'
+    );
   }
 
   const hdLen = view.getUint32(4, true);
@@ -429,17 +816,23 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
   }
   const dtLen = view.getUint32(offset + 4, true);
   offset += 8;
-  const end = Math.min(bytes.length, offset + dtLen);
+  const end = dtLen > 0 ? Math.min(bytes.length, offset + dtLen) : bytes.length;
 
   let title = fileName.replace(/\.flp$/i, '');
   let bpm = 128;
   let currentChannelIdx = 0;
   let currentPatternIdx = 1;
 
-  const channelNames = new Map<number, string>();
+  // Channel metadata maps
+  const channelCustomName = new Map<number, string>();
+  const channelSampleName = new Map<number, string>();
+  const channelPluginName = new Map<number, string>();
+  const channelTypes = new Map<number, number>(); // 0=Sampler, 2=Gen, 3=Layer, 4=Audio, 5=Automation
+  const seenChannels = new Set<number>();
+
   const patternNames = new Map<number, string>();
-  // patternIdx -> channelIdx -> NoteEvent[]
-  const patternNotesMap = new Map<number, Map<number, NoteEvent[]>>();
+  const patternNotesMap = new Map<number, Map<number, FlRawNote[]>>();
+  const rawPlaylistItems: FlRawPlaylistItem[] = [];
 
   const ensureNoteList = (patIdx: number, chIdx: number) => {
     let pMap = patternNotesMap.get(patIdx);
@@ -460,7 +853,22 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
     if (eventId < 64) {
       // 1-byte event
       if (offset + 1 > end) break;
-      offset += 1;
+      const val = bytes[offset++];
+      if (eventId === 21) {
+        // FLP_ChanType (5 = Automation clip)
+        channelTypes.set(currentChannelIdx, val);
+      } else if (eventId === 1 && val < 64) {
+        // FLP_Byte_NoteOn (legacy step sequencer bit)
+        const list = ensureNoteList(currentPatternIdx, currentChannelIdx);
+        seenChannels.add(currentChannelIdx);
+        list.push({
+          pitch: 60,
+          startStep: val,
+          duration: 1,
+          velocity: 0.85,
+          isStepHit: true,
+        });
+      }
     } else if (eventId < 128) {
       // 2-byte event
       if (offset + 2 > end) break;
@@ -468,7 +876,7 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
       offset += 2;
       if (eventId === 64) {
         currentChannelIdx = val;
-        if (!channelNames.has(val)) channelNames.set(val, `Canale FL ${val + 1}`);
+        seenChannels.add(val);
       } else if (eventId === 65) {
         currentPatternIdx = Math.max(1, val);
       } else if (eventId === 66 && val >= 40 && val <= 260) {
@@ -483,17 +891,38 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
         bpm = Math.round(val / 1000);
       }
     } else {
-      // Variable-length data event (7-bit VLQ)
+      // Variable-length data event (7-bit LEB128 / VLQ)
       let len = 0;
       let shift = 0;
+      let validVlq = true;
       while (offset < end) {
         const b = bytes[offset++];
-        len |= (b & 0x7f) << shift;
+        len += (b & 0x7f) * Math.pow(2, shift);
         shift += 7;
         if ((b & 0x80) === 0) break;
+        if (shift > 35) {
+          validVlq = false;
+          break;
+        }
       }
-      if (offset + len > end) break;
-      const payload = bytes.slice(offset, offset + len);
+      if (!validVlq || len < 0 || offset + len > end) break;
+
+      // Fast-skip giant binary plugin state blobs (> 1MB) that don't hold notes/names
+      const interestingDataEvent =
+        eventId === 193 ||
+        eventId === 194 ||
+        eventId === 196 ||
+        eventId === 201 ||
+        eventId === 203 ||
+        eventId === 224 ||
+        eventId === 233;
+
+      if (!interestingDataEvent) {
+        offset += len;
+        continue;
+      }
+
+      const payload = bytes.subarray(offset, offset + len);
       offset += len;
 
       if (eventId === 194) {
@@ -502,13 +931,27 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
       } else if (eventId === 193) {
         const decoded = decodeFlString(payload);
         if (decoded) patternNames.set(currentPatternIdx, decoded);
-      } else if (eventId === 203 || eventId === 201) {
+      } else if (eventId === 203) {
         const decoded = decodeFlString(payload);
-        if (decoded && (eventId === 203 || !channelNames.get(currentChannelIdx) || channelNames.get(currentChannelIdx)?.startsWith('Canale FL'))) {
-          channelNames.set(currentChannelIdx, decoded);
+        if (decoded) {
+          channelCustomName.set(currentChannelIdx, decoded);
+          seenChannels.add(currentChannelIdx);
         }
+      } else if (eventId === 196) {
+        // FLP_Text_SampleFileName — critical for FL Sampler drum channels!
+        const decoded = cleanSampleFileName(decodeFlString(payload));
+        if (decoded) {
+          channelSampleName.set(currentChannelIdx, decoded);
+          seenChannels.add(currentChannelIdx);
+        }
+      } else if (eventId === 201) {
+        const decoded = decodeFlString(payload);
+        if (decoded && !/^(fruity\s*wrapper|sampler)$/i.test(decoded)) {
+          channelPluginName.set(currentChannelIdx, decoded);
+        }
+        seenChannels.add(currentChannelIdx);
       } else if (eventId === 224 && payload.length >= 20) {
-        // FL_PatternNotes: 24-byte records (FL 11+) or 20-byte records (older FL)
+        // FL_PatternNotes: 24-byte records (FL 11–24) or 20-byte records (older FL)
         const stride = payload.length % 24 === 0 ? 24 : payload.length % 20 === 0 ? 20 : 24;
         const pView = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
         for (let pos = 0; pos + stride <= payload.length; pos += stride) {
@@ -519,29 +962,94 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
           const velByte = stride >= 24 ? payload[pos + 21] : 100;
 
           if (midiKey <= 127) {
+            const isStepHit = tickLen === 0;
             const startStep = Math.round(((tickPos / ppq) * 4) * 4) / 4;
-            const duration = Math.max(0.25, Math.round(((Math.max(ppq / 4, tickLen) / ppq) * 4) * 4) / 4);
+            const duration = isStepHit
+              ? 1
+              : Math.max(0.25, Math.round(((tickLen / ppq) * 4) * 4) / 4);
             const list = ensureNoteList(currentPatternIdx, rackCh);
-            if (!channelNames.has(rackCh)) channelNames.set(rackCh, `Canale FL ${rackCh + 1}`);
+            seenChannels.add(rackCh);
             list.push({
-              id: `fln_${currentPatternIdx}_${rackCh}_${list.length}`,
               pitch: Math.max(24, Math.min(96, midiKey)),
               startStep,
               duration,
               velocity: Math.max(0.15, Math.min(1, (velByte || 100) / 127)),
+              isStepHit,
             });
+          }
+        }
+      } else if (eventId === 233 && payload.length >= 28) {
+        // FL_PlaylistItems: 32-byte records (FL 20+) or 28-byte (FL 11–12)
+        const stride = payload.length % 32 === 0 ? 32 : payload.length % 28 === 0 ? 28 : 32;
+        const pView = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+        for (let pos = 0; pos + stride <= payload.length; pos += stride) {
+          const tickPos = pView.getUint32(pos, true);
+          const patternBase = pView.getUint16(pos + 4, true);
+          const itemIdx = pView.getUint16(pos + 6, true);
+          const tickLen = pView.getUint32(pos + 8, true);
+          const rawTrack = pView.getUint32(pos + 12, true);
+
+          if (patternBase > 0 && itemIdx > patternBase) {
+            const patId = itemIdx - patternBase;
+            const startBar = Math.max(0, Math.round(tickPos / (ppq * 4)));
+            const lengthBars = Math.max(1, Math.min(16, Math.round(tickLen / (ppq * 4)) || 1));
+            const trackIdx =
+              rawTrack <= 500 && rawTrack >= 400
+                ? Math.max(0, 500 - rawTrack)
+                : rawTrack <= 200 && rawTrack >= 100
+                ? Math.max(0, 199 - rawTrack)
+                : rawTrack % 8;
+            if (startBar < 64 && patId >= 1 && patId <= 999) {
+              rawPlaylistItems.push({
+                patternIdx: patId,
+                startBar,
+                lengthBars,
+                trackIndex: trackIdx,
+              });
+            }
           }
         }
       }
     }
   }
 
-  // Assemble channels (at least 4 default channels if empty FLP)
-  const sortedChIndices = Array.from(channelNames.keys()).sort((a, b) => a - b).slice(0, 12);
+  // Count total notes per FL channel index so musical channels always come first
+  const notesPerChannel = new Map<number, number>();
+  for (const pMap of patternNotesMap.values()) {
+    for (const [chIdx, list] of pMap.entries()) {
+      notesPerChannel.set(chIdx, (notesPerChannel.get(chIdx) ?? 0) + list.length);
+    }
+  }
+
+  // Filter out empty Automation Clip channels (type 5) with 0 notes
+  const filteredFlChannels = Array.from(seenChannels)
+    .filter((flIdx) => {
+      const hasNotes = (notesPerChannel.get(flIdx) ?? 0) > 0;
+      if (hasNotes) return true;
+      return channelTypes.get(flIdx) !== 5;
+    })
+    .sort((a, b) => {
+      const aHas = (notesPerChannel.get(a) ?? 0) > 0 ? 1 : 0;
+      const bHas = (notesPerChannel.get(b) ?? 0) > 0 ? 1 : 0;
+      if (seenChannels.size > 24 && aHas !== bHas) return bHas - aHas;
+      return a - b;
+    })
+    .slice(0, 24);
+
+  const resolveFlChannelName = (flIdx: number, fallbackIdx: number): string => {
+    const custom = channelCustomName.get(flIdx);
+    const sample = channelSampleName.get(flIdx);
+    const plugin = channelPluginName.get(flIdx);
+    if (custom && !/^canale fl/i.test(custom)) return custom;
+    if (sample) return sample;
+    if (plugin) return plugin;
+    return `Canale FL ${fallbackIdx + 1}`;
+  };
+
   const channels: Channel[] =
-    sortedChIndices.length > 0
-      ? sortedChIndices.map((flIdx, i) =>
-          createChannelFromName(`ch_fl_${flIdx}`, channelNames.get(flIdx) ?? `Canale ${i + 1}`, i)
+    filteredFlChannels.length > 0
+      ? filteredFlChannels.map((flIdx, i) =>
+          createChannelFromName(`ch_fl_${flIdx}`, resolveFlChannelName(flIdx, i), i)
         )
       : [
           createChannelFromName('ch_fl_0', 'Kick FL', 0, true),
@@ -550,16 +1058,29 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
           createChannelFromName('ch_fl_3', 'Synth Lead FL', 3, false),
         ];
 
-  const flIdxToChId = new Map<number, string>();
-  sortedChIndices.forEach((flIdx) => flIdxToChId.set(flIdx, `ch_fl_${flIdx}`));
+  const flIdxToCh = new Map<number, Channel>();
+  filteredFlChannels.forEach((flIdx, i) => flIdxToCh.set(flIdx, channels[i]));
 
   const patIndices = Array.from(
     new Set([...patternNames.keys(), ...patternNotesMap.keys()])
-  ).sort((a, b) => a - b);
+  )
+    .filter((p) => p >= 1)
+    .sort((a, b) => {
+      const aHas = patternNotesMap.has(a) ? 1 : 0;
+      const bHas = patternNotesMap.has(b) ? 1 : 0;
+      if (patternNames.size + patternNotesMap.size > 24 && aHas !== bHas) return bHas - aHas;
+      return a - b;
+    });
   if (patIndices.length === 0) patIndices.push(1);
 
   let totalNotes = 0;
-  const patterns: Pattern[] = patIndices.slice(0, 12).map((pIdx, idx) => {
+  let totalSteps = 0;
+  const patterns: Pattern[] = [];
+  const flPatToPrimaryId = new Map<number, string>();
+  const flPatToSplitIds = new Map<number, string[]>();
+
+  for (let idx = 0; idx < Math.min(24, patIndices.length); idx++) {
+    const pIdx = patIndices[idx];
     const pNotes = patternNotesMap.get(pIdx);
     let maxNoteStep = 16;
     if (pNotes) {
@@ -569,40 +1090,118 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
         }
       }
     }
-    const lengthSteps = maxNoteStep > 16 ? 32 : 16;
-    const chData: Pattern['channels'] = {};
-    for (const ch of channels) {
-      chData[ch.id] = createEmptyPatternChannel(lengthSteps);
-    }
 
-    if (pNotes) {
-      for (const [flChIdx, arr] of pNotes.entries()) {
-        const chId = flIdxToChId.get(flChIdx);
-        if (!chId || !chData[chId]) continue;
-        const clamped = arr.filter((n) => n.startStep < lengthSteps);
-        chData[chId].notes = clamped;
-        totalNotes += clamped.length;
+    // Support 16, 32, or 64 steps per pattern; if > 64 steps, split cleanly into 64-step chunks so ZERO notes are dropped
+    const chunkSize = maxNoteStep > 32 ? 64 : maxNoteStep > 16 ? 32 : 16;
+    const chunkCount = Math.max(1, Math.min(4, Math.ceil(maxNoteStep / chunkSize)));
+    const splitIds: string[] = [];
+
+    for (let chunk = 0; chunk < chunkCount; chunk++) {
+      const stepOrigin = chunk * chunkSize;
+      const chData: Pattern['channels'] = {};
+      for (const ch of channels) {
+        chData[ch.id] = createEmptyPatternChannel(chunkSize);
       }
+
+      if (pNotes) {
+        for (const [flChIdx, arr] of pNotes.entries()) {
+          const ch = flIdxToCh.get(flChIdx);
+          if (!ch || !chData[ch.id]) continue;
+
+          const slice = arr.filter(
+            (n) => n.startStep >= stepOrigin && n.startStep < stepOrigin + chunkSize
+          );
+
+          for (const raw of slice) {
+            const relStart = Math.round((raw.startStep - stepOrigin) * 4) / 4;
+            const intStep = Math.floor(relStart);
+
+            if (raw.isStepHit && ch.type === 'drum' && intStep >= 0 && intStep < chunkSize) {
+              chData[ch.id].steps[intStep] = {
+                active: true,
+                velocity: raw.velocity,
+                pitchOffset: 0,
+              };
+              totalSteps++;
+            } else {
+              // Store melodic or Piano Roll notes (also light step grid if integer step on drum)
+              if (ch.type === 'drum' && raw.pitch === 60 && Math.abs(relStart - intStep) < 0.01 && intStep >= 0 && intStep < chunkSize) {
+                chData[ch.id].steps[intStep] = {
+                  active: true,
+                  velocity: raw.velocity,
+                  pitchOffset: 0,
+                };
+                totalSteps++;
+              } else {
+                chData[ch.id].notes.push({
+                  id: `fln_${pIdx}_${chunk}_${flChIdx}_${chData[ch.id].notes.length}`,
+                  pitch: raw.pitch,
+                  startStep: relStart,
+                  duration: Math.max(0.25, Math.min(chunkSize - relStart, raw.duration)),
+                  velocity: raw.velocity,
+                });
+                totalNotes++;
+              }
+            }
+          }
+        }
+      }
+
+      const patId = chunk === 0 ? `pat_fl_${pIdx}` : `pat_fl_${pIdx}_p${chunk + 1}`;
+      const baseName = patternNames.get(pIdx) || `Pattern ${pIdx}`;
+      patterns.push({
+        id: patId,
+        name: chunkCount > 1 ? `${baseName} (${chunk + 1}/${chunkCount})` : baseName,
+        color: CHANNEL_COLORS[(patterns.length) % CHANNEL_COLORS.length],
+        lengthSteps: chunkSize,
+        channels: chData,
+      });
+      if (chunk === 0) flPatToPrimaryId.set(pIdx, patId);
+      splitIds.push(patId);
     }
 
-    return {
-      id: `pat_fl_${pIdx}`,
-      name: patternNames.get(pIdx) || `Pattern ${pIdx}`,
-      color: CHANNEL_COLORS[idx % CHANNEL_COLORS.length],
-      lengthSteps,
-      channels: chData,
-    };
-  });
+    flPatToSplitIds.set(pIdx, splitIds);
+  }
 
-  const playlist: PlaylistClip[] = patterns.map((pat, idx) => ({
-    id: `clip_fl_${idx}`,
-    patternId: pat.id,
-    trackIndex: idx % Math.max(1, Math.min(6, channels.length)),
-    startBar: idx * Math.max(1, Math.round(pat.lengthSteps / 16)),
-    lengthBars: Math.max(1, Math.round(pat.lengthSteps / 16)),
-  }));
+  // Build Playlist from real FL_PlaylistItems (Event 233) if valid, else arrange sequentially
+  const playlist: PlaylistClip[] = [];
+  const validPlaylistItems = rawPlaylistItems.filter((item) => flPatToPrimaryId.has(item.patternIdx));
 
-  const loopEnd = Math.min(16, Math.max(4, playlist.reduce((m, c) => Math.max(m, c.startBar + c.lengthBars), 4)));
+  if (validPlaylistItems.length > 0) {
+    const usedTracks = Array.from(new Set(validPlaylistItems.map((i) => i.trackIndex))).sort(
+      (a, b) => a - b
+    );
+    const trackRemap = new Map<number, number>();
+    usedTracks.forEach((origTrack, compactIdx) => {
+      trackRemap.set(origTrack, compactIdx % Math.max(1, channels.length));
+    });
+    validPlaylistItems.slice(0, 64).forEach((item, idx) => {
+      const patId = flPatToPrimaryId.get(item.patternIdx)!;
+      playlist.push({
+        id: `clip_fl_${idx}`,
+        patternId: patId,
+        trackIndex: trackRemap.get(item.trackIndex) ?? 0,
+        startBar: item.startBar,
+        lengthBars: item.lengthBars,
+      });
+    });
+  } else {
+    let cursorBar = 0;
+    patterns.forEach((pat, idx) => {
+      const bars = Math.max(1, Math.round(pat.lengthSteps / 16));
+      playlist.push({
+        id: `clip_fl_${idx}`,
+        patternId: pat.id,
+        trackIndex: idx % Math.max(1, Math.min(8, channels.length)),
+        startBar: cursorBar,
+        lengthBars: bars,
+      });
+      cursorBar += bars;
+    });
+  }
+
+  const maxBar = playlist.reduce((m, c) => Math.max(m, c.startBar + c.lengthBars), 4);
+  const loopEnd = Math.min(32, Math.max(4, maxBar));
 
   const project: ProjectData = {
     id: `proj_fl_${Date.now()}`,
@@ -612,7 +1211,7 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
     timeSignature: [4, 4],
     rootNote: 0,
     scale: 'minor',
-    playlistBars: Math.max(16, loopEnd + 4),
+    playlistBars: Math.max(16, maxBar + 4),
     loopStartBar: 0,
     loopEndBar: loopEnd,
     channels,
@@ -622,12 +1221,16 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
     updatedAt: new Date().toISOString(),
   };
 
+  const totalEvents = totalNotes + totalSteps;
   const notes: string[] = [
-    `File FL Studio (.flp) decodificato: ${bpm} BPM, ${channels.length} canali, ${patterns.length} pattern, ${totalNotes} note Piano Roll.`,
+    `File FL Studio (.flp) decodificato: ${bpm} BPM, ${channels.length} canali, ${patterns.length} pattern, ${totalNotes} note Piano Roll e ${totalSteps} step batteria.`,
   ];
-  if (totalNotes === 0) {
+  if (validPlaylistItems.length > 0) {
+    notes.push(`Arrangiamento Playlist FL importato (${validPlaylistItems.length} clip).`);
+  }
+  if (totalEvents === 0) {
     notes.push(
-      'Nota: se il progetto usa VST esterni o step interni compressi, esporta anche il file MIDI da FL Studio per importare tutte le melodie.'
+      'Nessuna nota MIDI/step trovata nel file .flp (potrebbe contenere solo clip audio o plugin VST esterni). Puoi anche esportare il MIDI da FL Studio (File → Export → MIDI file).'
     );
   }
 
@@ -638,15 +1241,16 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
       projectName: title,
       bpm,
       channelCount: channels.length,
-      noteCount: totalNotes,
+      noteCount: totalEvents,
       patternCount: patterns.length,
       notes,
+      tracks: summarizeTracks(project),
     },
   };
 }
 
 // ---------------------------------------------------------------------------
-// 3. Logic Pro (.logicx package / MetaData.plist / ProjectData) Parser
+// 4. Logic Pro (.logicx package / XML or Binary bplist00 MetaData.plist / ProjectData)
 // ---------------------------------------------------------------------------
 
 function extractPlistTag(xml: string, key: string): string | null {
@@ -665,46 +1269,127 @@ function extractPlistStringArray(xml: string, key: string): string[] {
   const itemRe = /<string>([^<]+)<\/string>/gi;
   let match: RegExpExecArray | null;
   while ((match = itemRe.exec(m[1])) !== null) {
-    const cleaned = match[1]
-      .replace(/^.*[\\/]/, '')
-      .replace(/\.(exs|cst|patch|wav|aif|aiff|caf|mp3)$/i, '')
-      .trim();
+    const cleaned = cleanSampleFileName(match[1]);
     if (cleaned && !items.includes(cleaned)) items.push(cleaned);
   }
   return items;
 }
 
+const FLAT_TO_SHARP: Record<string, string> = {
+  DB: 'C#',
+  EB: 'D#',
+  GB: 'F#',
+  AB: 'G#',
+  BB: 'A#',
+};
+
 function parseSongKeyToRoot(songKey: string | null): { rootNote: number; scale: 'minor' | 'major' } {
   if (!songKey) return { rootNote: 0, scale: 'minor' };
   const cleaned = songKey.trim();
   const isMinor = /m(in)?$/i.test(cleaned);
-  const notePart = cleaned.replace(/m(in|aj)?$/i, '').replace('b', '#').toUpperCase();
-  const idx = NOTE_NAMES.findIndex((n) => n === notePart);
+  const rawNote = cleaned.replace(/m(in|aj)?$/i, '').toUpperCase();
+  const normalized = FLAT_TO_SHARP[rawNote] ?? rawNote;
+  const idx = NOTE_NAMES.findIndex((n) => n === normalized);
   return {
     rootNote: idx >= 0 ? idx : 0,
     scale: isMinor ? 'minor' : 'major',
   };
 }
 
-export function parseLogicMetaDataPlist(
-  xmlText: string,
-  projectName = 'Progetto Logic Pro',
-  midiCompanion?: ImportResult
-): ImportResult {
+interface ExtractedLogicMeta {
+  bpm: number | null;
+  timeSigNum: number | null;
+  timeSigDen: number | null;
+  songKey: string | null;
+  numberOfTracks: number | null;
+  instrumentNames: string[];
+}
+
+function extractLogicMetaFromBinaryOrXml(
+  rawBufferOrXml: ArrayBuffer | string
+): ExtractedLogicMeta {
+  // Check if Apple Binary Plist (bplist00)
+  if (typeof rawBufferOrXml !== 'string') {
+    const dict = parseBinaryPlist(rawBufferOrXml);
+    if (dict && typeof dict === 'object' && !Array.isArray(dict)) {
+      const obj = dict as Record<string, PlistValue>;
+      const numVal = (k: string): number | null => {
+        const v = obj[k];
+        if (typeof v === 'number' && Number.isFinite(v)) return v;
+        if (typeof v === 'string' && Number.isFinite(Number(v))) return Number(v);
+        return null;
+      };
+      const strArr = (k: string): string[] => {
+        const v = obj[k];
+        if (!Array.isArray(v)) return [];
+        const out: string[] = [];
+        for (const item of v) {
+          if (typeof item === 'string') {
+            const c = cleanSampleFileName(item);
+            if (c && !out.includes(c)) out.push(c);
+          }
+        }
+        return out;
+      };
+      const names = [
+        ...strArr('SamplerInstrumentsFiles'),
+        ...strArr('AlchemyFiles'),
+        ...strArr('AudioFiles'),
+      ];
+      const songKey = typeof obj['SongKey'] === 'string' ? obj['SongKey'] : null;
+      return {
+        bpm: numVal('BeatsPerMinute'),
+        timeSigNum: numVal('SongSignatureNumerator'),
+        timeSigDen: numVal('SongSignatureDenominator'),
+        songKey,
+        numberOfTracks: numVal('NumberOfTracks'),
+        instrumentNames: names,
+      };
+    }
+    const xmlText = new TextDecoder('utf-8').decode(new Uint8Array(rawBufferOrXml));
+    return extractLogicMetaFromBinaryOrXml(xmlText);
+  }
+
+  // XML Plist path
+  const xmlText = rawBufferOrXml;
   const bpmRaw = extractPlistTag(xmlText, 'BeatsPerMinute');
   const numRaw = extractPlistTag(xmlText, 'SongSignatureNumerator');
   const denRaw = extractPlistTag(xmlText, 'SongSignatureDenominator');
   const tracksRaw = extractPlistTag(xmlText, 'NumberOfTracks');
   const songKeyRaw = extractPlistTag(xmlText, 'SongKey');
 
-  const bpm = bpmRaw
-    ? Math.max(40, Math.min(240, Math.round(Number(bpmRaw))))
-    : midiCompanion?.project.bpm ?? 120;
+  const parsedBpm = bpmRaw ? Number(bpmRaw) : NaN;
+  const samplerNames = extractPlistStringArray(xmlText, 'SamplerInstrumentsFiles');
+  const audioNames = extractPlistStringArray(xmlText, 'AudioFiles');
+
+  return {
+    bpm: Number.isFinite(parsedBpm) && parsedBpm > 0 ? parsedBpm : null,
+    timeSigNum: numRaw && Number.isFinite(Number(numRaw)) ? Number(numRaw) : null,
+    timeSigDen: denRaw && Number.isFinite(Number(denRaw)) ? Number(denRaw) : null,
+    songKey: songKeyRaw,
+    numberOfTracks: tracksRaw && Number.isFinite(Number(tracksRaw)) ? Number(tracksRaw) : null,
+    instrumentNames: [...samplerNames, ...audioNames],
+  };
+}
+
+export function parseLogicMetaDataPlist(
+  input: string | ArrayBuffer,
+  projectName = 'Progetto Logic Pro',
+  midiCompanion?: ImportResult,
+  extraTrackNames: string[] = []
+): ImportResult {
+  const meta = extractLogicMetaFromBinaryOrXml(input);
+
+  const bpm =
+    meta.bpm !== null
+      ? Math.max(40, Math.min(240, Math.round(meta.bpm)))
+      : midiCompanion?.project.bpm ?? 120;
+
   const timeSig: [number, number] = [
-    Math.max(2, Math.min(12, Number(numRaw) || 4)),
-    Math.max(2, Math.min(16, Number(denRaw) || 4)),
+    Math.max(2, Math.min(12, meta.timeSigNum || 4)),
+    Math.max(2, Math.min(16, meta.timeSigDen || 4)),
   ];
-  const { rootNote, scale } = parseSongKeyToRoot(songKeyRaw);
+  const { rootNote, scale } = parseSongKeyToRoot(meta.songKey);
 
   // If a MIDI file accompanied the .logicx bundle, enrich it with Logic metadata
   if (midiCompanion) {
@@ -726,19 +1411,25 @@ export function parseLogicMetaDataPlist(
         noteCount: midiCompanion.report.noteCount,
         patternCount: enriched.patterns.length,
         notes: [
-          `Progetto Logic Pro importato: ${bpm} BPM, ${timeSig[0]}/${timeSig[1]}, tonalità ${songKeyRaw || 'C'}, ${enriched.channels.length} tracce e ${midiCompanion.report.noteCount} note MIDI.`,
+          `Progetto Logic Pro importato: ${bpm} BPM, ${timeSig[0]}/${timeSig[1]}, tonalità ${meta.songKey || 'C'}, ${enriched.channels.length} tracce e ${midiCompanion.report.noteCount} note MIDI.`,
         ],
+        tracks: summarizeTracks(enriched),
       },
     };
   }
 
-  const samplerNames = extractPlistStringArray(xmlText, 'SamplerInstrumentsFiles');
-  const audioNames = extractPlistStringArray(xmlText, 'AudioFiles');
-  const combinedNames = [...samplerNames, ...audioNames].slice(0, 10);
-  const declaredTrackCount = Math.max(combinedNames.length, Math.min(10, Number(tracksRaw) || 4));
+  const combinedNames = Array.from(new Set([...meta.instrumentNames, ...extraTrackNames])).slice(
+    0,
+    16
+  );
+  const declaredTrackCount = Math.max(
+    combinedNames.length,
+    Math.min(16, meta.numberOfTracks || 4)
+  );
 
   const channels: Channel[] = Array.from({ length: declaredTrackCount }, (_, idx) => {
-    const label = combinedNames[idx] || (idx === 0 ? 'Drum Machine' : `Strumento Logic ${idx + 1}`);
+    const label =
+      combinedNames[idx] || (idx === 0 ? 'Drum Machine' : `Strumento Logic ${idx + 1}`);
     return createChannelFromName(`ch_lp_${idx}`, label, idx, idx === 0 && !combinedNames[idx]);
   });
 
@@ -755,7 +1446,7 @@ export function parseLogicMetaDataPlist(
     channels: patChannels,
   };
 
-  const playlist: PlaylistClip[] = channels.slice(0, 4).map((_, idx) => ({
+  const playlist: PlaylistClip[] = channels.slice(0, 6).map((_, idx) => ({
     id: `clip_lp_${idx}`,
     patternId: pattern.id,
     trackIndex: idx,
@@ -791,29 +1482,61 @@ export function parseLogicMetaDataPlist(
       noteCount: 0,
       patternCount: 1,
       notes: [
-        `Metadati Logic Pro importati: ${bpm} BPM, tempo ${timeSig[0]}/${timeSig[1]}, tonalità ${songKeyRaw || 'C'}, ${channels.length} tracce rilevate.`,
-        'Suggerimento: includi o seleziona un file .mid esportato da Logic Pro (File → Esporta → Tutte le tracce MIDI) per importare anche tutte le note.',
+        `Metadati Logic Pro importati: ${bpm} BPM, tempo ${timeSig[0]}/${timeSig[1]}, tonalità ${meta.songKey || 'C'}, ${channels.length} tracce rilevate.`,
+        'Suggerimento: il file binario ProjectData di Logic è proprietario Apple — per importare anche tutte le note MIDI insieme a .logicx, esporta da Logic (File → Esporta → Tutte le tracce MIDI) e carica entrambi i file.',
       ],
+      tracks: summarizeTracks(project),
     },
   };
 }
 
-/**
- * Unified importer supporting:
- * - FL Studio (.flp)
- * - Logic Pro (.logicx folder, MetaData.plist, ProjectData)
- * - Standard MIDI (.mid, .midi) from FL Studio or Logic Pro
- * - Native SlagStudio (.slag.json / .json)
- */
+// ---------------------------------------------------------------------------
+// 5. Unified Importer Entry Point
+//    Supports: .flp, .logicx folder/drag-drop, MetaData.plist (XML & bplist00),
+//    ProjectData, .mid/.midi, .slag.json, AND .zip (FL zipped packages / .logicx.zip)
+// ---------------------------------------------------------------------------
+
+function toVirtualFiles(files: File[]): VirtualFile[] {
+  return files.map((f) => ({
+    name: f.name,
+    path: (f as File & { webkitRelativePath?: string }).webkitRelativePath || f.name,
+    arrayBuffer: () => f.arrayBuffer(),
+    text: () => f.text(),
+  }));
+}
+
 export async function importExternalProjectFiles(files: File[]): Promise<ImportResult> {
   if (!files || files.length === 0) {
-    throw new Error('Seleziona almeno un file o una cartella progetto (.flp, .logicx, .mid, .json).');
+    throw new Error(
+      'Seleziona almeno un file o una cartella progetto (.flp, .logicx, .mid, .zip, .json).'
+    );
+  }
+
+  let vfiles = toVirtualFiles(files);
+
+  // If user uploaded a .zip (FL Studio Zipped Loop Package or zipped .logicx.zip), unpack it first!
+  const zipFile = vfiles.find((f) => /\.zip$/i.test(f.name));
+  if (zipFile) {
+    const extracted = await extractZipEntries(await zipFile.arrayBuffer());
+    if (extracted.length > 0) {
+      vfiles = [...extracted, ...vfiles.filter((f) => f !== zipFile)];
+    } else {
+      throw new Error(
+        `Archivio "${zipFile.name}" aperto, ma non contiene alcun file .flp, MetaData.plist, ProjectData, .mid o .json.`
+      );
+    }
   }
 
   // 1. Check for SlagStudio JSON
-  const jsonFile = files.find((f) => /\.json$/i.test(f.name));
-  if (jsonFile && files.length === 1) {
-    const parsed = validateProjectJson(JSON.parse(await jsonFile.text()));
+  const jsonFile = vfiles.find((f) => /\.json$/i.test(f.name));
+  if (jsonFile && vfiles.length === 1) {
+    let rawJson: unknown;
+    try {
+      rawJson = JSON.parse(await jsonFile.text());
+    } catch {
+      throw new Error('File JSON corrotto o non valido.');
+    }
+    const parsed = validateProjectJson(rawJson);
     if (!parsed) throw new Error('File JSON SlagStudio non valido.');
     return {
       project: parsed,
@@ -823,36 +1546,58 @@ export async function importExternalProjectFiles(files: File[]): Promise<ImportR
         bpm: parsed.bpm,
         channelCount: parsed.channels.length,
         noteCount: parsed.patterns.reduce(
-          (sum, p) =>
-            sum + Object.values(p.channels).reduce((s, c) => s + c.notes.length, 0),
+          (sum, p) => sum + Object.values(p.channels).reduce((s, c) => s + c.notes.length, 0),
           0
         ),
         patternCount: parsed.patterns.length,
         notes: [`Progetto SlagStudio "${parsed.name}" caricato correttamente.`],
+        tracks: summarizeTracks(parsed),
       },
     };
   }
 
   // 2. Check for FL Studio .flp
-  const flpFile = files.find((f) => /\.flp$/i.test(f.name));
+  const flpFile = vfiles.find((f) => /\.flp$/i.test(f.name));
   if (flpFile) {
     return parseFlpBuffer(await flpFile.arrayBuffer(), flpFile.name);
   }
 
   // 3. Check for Logic Pro package (.logicx folder / MetaData.plist / ProjectData)
-  const plistFile = files.find((f) => /metadata\.plist$/i.test(f.name) || /\.plist$/i.test(f.name));
-  const midiFile = files.find((f) => /\.(mid|midi)$/i.test(f.name));
-  const projectDataFile = files.find((f) => /^projectdata$/i.test(f.name));
+  //    CRITICAL: prioritize Alternatives/000/MetaData.plist -> any MetaData.plist -> ProjectInformation.plist
+  //    (NEVER mistakenly pick DisplayState.plist!)
+  const plistFile =
+    vfiles.find((f) => /alternatives[/\\]000[/\\]metadata\.plist$/i.test(f.path)) ??
+    vfiles.find((f) => /metadata\.plist$/i.test(f.name)) ??
+    vfiles.find((f) => /projectinformation\.plist$/i.test(f.name)) ??
+    vfiles.find((f) => /\.plist$/i.test(f.name) && !/displaystate/i.test(f.name));
 
-  // Derive bundle name from webkitRelativePath if it's a .logicx folder
-  const relPath = (files[0] as File & { webkitRelativePath?: string }).webkitRelativePath || '';
-  const logicFolderMatch = relPath.match(/([^/\\]+)\.logicx/i);
-  const logicName = logicFolderMatch ? logicFolderMatch[1] : 'Progetto Logic Pro';
+  const midiFile = vfiles.find((f) => /\.(mid|midi)$/i.test(f.name));
+  const projectDataFile =
+    vfiles.find((f) => /alternatives[/\\]000[/\\]projectdata$/i.test(f.path)) ??
+    vfiles.find((f) => /^projectdata$/i.test(f.name));
+
+  // Derive bundle name from any nested path matching *.logicx
+  let logicName = 'Progetto Logic Pro';
+  for (const vf of vfiles) {
+    const m = vf.path.match(/([^/\\]+)\.logicx/i);
+    if (m && m[1]) {
+      logicName = m[1];
+      break;
+    }
+  }
+
+  // Collect audio/media filenames inside Media/Audio Files if present in .logicx bundle
+  const mediaTrackNames = vfiles
+    .filter((f) => /\.(wav|aif|aiff|caf|mp3)$/i.test(f.name))
+    .map((f) => cleanSampleFileName(f.name))
+    .filter(Boolean);
 
   if (plistFile) {
-    const xml = await plistFile.text();
-    const midiRes = midiFile ? parseMidiBuffer(await midiFile.arrayBuffer(), midiFile.name) : undefined;
-    return parseLogicMetaDataPlist(xml, logicName, midiRes);
+    const buf = await plistFile.arrayBuffer();
+    const midiRes = midiFile
+      ? parseMidiBuffer(await midiFile.arrayBuffer(), midiFile.name)
+      : undefined;
+    return parseLogicMetaDataPlist(buf, logicName, midiRes, mediaTrackNames);
   }
 
   if (midiFile) {
@@ -861,26 +1606,38 @@ export async function importExternalProjectFiles(files: File[]): Promise<ImportR
 
   if (projectDataFile) {
     const rawBytes = new Uint8Array(await projectDataFile.arrayBuffer());
-    // Scan readable ASCII strings for track names in Logic binary ProjectData
     let text = '';
-    for (let i = 0; i < Math.min(rawBytes.length, 250_000); i++) {
+    for (let i = 0; i < Math.min(rawBytes.length, 300_000); i++) {
       const b = rawBytes[i];
       text += b >= 32 && b <= 126 ? String.fromCharCode(b) : '\n';
     }
     const candidates = Array.from(
-      new Set(
-        text
+      new Set([
+        ...mediaTrackNames,
+        ...text
           .split('\n')
           .map((s) => s.trim())
-          .filter((s) => /(kick|snare|hat|bass|piano|synth|pad|lead|drum|guitar|vocal|strings)/i.test(s) && s.length <= 28)
-      )
-    ).slice(0, 8);
+          .filter(
+            (s) =>
+              /(kick|snare|hat|bass|piano|synth|pad|lead|drum|guitar|vocal|strings|rhodes|808)/i.test(
+                s
+              ) && s.length <= 28
+          ),
+      ])
+    ).slice(0, 12);
 
     const syntheticPlist = `<?xml version="1.0"?><plist><dict><key>BeatsPerMinute</key><integer>120</integer><key>NumberOfTracks</key><integer>${Math.max(4, candidates.length)}</integer><key>SamplerInstrumentsFiles</key><array>${candidates.map((c) => `<string>${c}</string>`).join('')}</array></dict></plist>`;
     return parseLogicMetaDataPlist(syntheticPlist, logicName);
   }
 
+  // Helpful hint if user dragged a .logicx package directly without folder entries exposed
+  if (vfiles.some((f) => /\.logicx$/i.test(f.name))) {
+    throw new Error(
+      'Hai selezionato un pacchetto .logicx vuoto (macOS/browser blocca la lettura dei pacchetti come singolo file). Usa il pulsante "Seleziona Cartella .logicx" oppure comprimi il .logicx in .zip e trascinalo qui.'
+    );
+  }
+
   throw new Error(
-    'Formato non riconosciuto. Carica un file .flp (FL Studio), una cartella .logicx / MetaData.plist (Logic Pro), un file .mid (MIDI) o un .slag.json.'
+    'Formato non riconosciuto. Carica un file .flp (FL Studio), una cartella .logicx / MetaData.plist (Logic Pro), un archivio .zip, un file .mid (MIDI) o un .slag.json.'
   );
 }

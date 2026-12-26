@@ -115,8 +115,8 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
 
       {/* Step Rows */}
       <div className="flex-1 overflow-auto p-2.5 space-y-1">
-        <div className="flex items-center gap-2 px-2 pb-0.5 min-w-max">
-          <div className="w-[262px] shrink-0 text-[9px] font-mono text-[#7C808C]">
+        <div className="flex items-center gap-2 px-2 pb-0.5 min-w-max border border-transparent">
+          <div className="w-[236px] shrink-0 text-[9px] font-mono text-[#7C808C]">
             Riga Strumento
           </div>
           <div className="flex items-center gap-[4px]">
@@ -148,62 +148,65 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
                   : 'bg-[#24252A] border-[#18191D] hover:bg-[#2A2C32]'
               }`}
             >
-              {/* Logic M / S */}
-              <div className="flex items-center gap-1 shrink-0">
+              {/* Fixed-width header matching Beat Ruler spacer */}
+              <div className="w-[236px] shrink-0 flex items-center gap-2">
+                {/* Logic M / S */}
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onToggleMute(ch.id)}
+                    aria-label={ch.muted ? `Attiva ${ch.name}` : `Muta ${ch.name}`}
+                    className={`w-5 h-5 text-[9px] font-bold rounded-[3px] border ${
+                      ch.muted
+                        ? 'bg-[#3B82F6] border-[#60A5FA] text-white'
+                        : 'bg-[#1C1D21] border-[#343740] text-[#8E939E] hover:text-white'
+                    }`}
+                  >
+                    M
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onToggleSolo(ch.id)}
+                    aria-label={`Solo ${ch.name}`}
+                    className={`w-5 h-5 text-[9px] font-bold rounded-[3px] border ${
+                      ch.solo
+                        ? 'bg-[#E5B526] border-[#FDE047] text-[#17181B]'
+                        : 'bg-[#1C1D21] border-[#343740] text-[#8E939E] hover:text-white'
+                    }`}
+                  >
+                    S
+                  </button>
+                </div>
+
+                <div className="w-8 flex items-center justify-center shrink-0">
+                  <Knob
+                    label="Vol"
+                    size={24}
+                    min={0}
+                    max={1.25}
+                    step={0.01}
+                    defaultValue={0.8}
+                    value={ch.volume}
+                    color={ch.color}
+                    formatValue={(v) => `${Math.round(v * 100)}%`}
+                    onChange={(volume) => onUpdateChannel(ch.id, { volume })}
+                  />
+                </div>
+
                 <button
                   type="button"
-                  onClick={() => onToggleMute(ch.id)}
-                  aria-label={ch.muted ? `Attiva ${ch.name}` : `Muta ${ch.name}`}
-                  className={`w-5 h-5 text-[9px] font-bold rounded-[3px] border ${
-                    ch.muted
-                      ? 'bg-[#3B82F6] border-[#60A5FA] text-white'
-                      : 'bg-[#1C1D21] border-[#343740] text-[#8E939E] hover:text-white'
-                  }`}
+                  onClick={() => onSelectChannel(ch.id)}
+                  className="relative flex items-center justify-between flex-1 min-w-0 h-7 px-2.5 rounded-[4px] border border-[#17181C] bg-[#303239] hover:bg-[#3A3D46] text-left overflow-hidden"
                 >
-                  M
-                </button>
-                <button
-                  type="button"
-                  onClick={() => onToggleSolo(ch.id)}
-                  aria-label={`Solo ${ch.name}`}
-                  className={`w-5 h-5 text-[9px] font-bold rounded-[3px] border ${
-                    ch.solo
-                      ? 'bg-[#E5B526] border-[#FDE047] text-[#17181B]'
-                      : 'bg-[#1C1D21] border-[#343740] text-[#8E939E] hover:text-white'
-                  }`}
-                >
-                  S
+                  <span
+                    className="absolute left-0 top-0 bottom-0 w-1"
+                    style={{ backgroundColor: ch.color }}
+                  />
+                  <span className="pl-1 text-[11px] font-semibold text-[#ECEEF2] truncate">
+                    {ch.name}
+                  </span>
                 </button>
               </div>
-
-              <div className="flex items-center gap-1.5 shrink-0">
-                <Knob
-                  label="Vol"
-                  size={24}
-                  min={0}
-                  max={1.25}
-                  step={0.01}
-                  defaultValue={0.8}
-                  value={ch.volume}
-                  color={ch.color}
-                  formatValue={(v) => `${Math.round(v * 100)}%`}
-                  onChange={(volume) => onUpdateChannel(ch.id, { volume })}
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => onSelectChannel(ch.id)}
-                className="relative flex items-center justify-between w-[144px] h-7 px-2.5 rounded-[4px] border border-[#17181C] bg-[#303239] hover:bg-[#3A3D46] text-left shrink-0 overflow-hidden"
-              >
-                <span
-                  className="absolute left-0 top-0 bottom-0 w-1"
-                  style={{ backgroundColor: ch.color }}
-                />
-                <span className="pl-1 text-[11px] font-semibold text-[#ECEEF2] truncate">
-                  {ch.name}
-                </span>
-              </button>
 
               {hasNotes ? (
                 <button

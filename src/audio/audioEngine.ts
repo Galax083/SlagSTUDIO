@@ -378,9 +378,32 @@ class SlagAudioEngine {
   private transportMode: TransportMode = 'pattern';
   private projectRef: ProjectData | null = null;
   private metronomeEnabled = false;
+  private cycleEnabled = true;
   private onStepCallback: ((step: number, bar: number) => void) | null = null;
   private visualQueue: { time: number; step: number; bar: number }[] = [];
   private visualRafId: number | null = null;
+  private clockBaseMs = 0;
+  private clockBaseSec = 0;
+  private lastCtxTime = 0;
+  private lastCtxMoveMs = 0;
+
+  private getClockSeconds(): number {
+    const perfNow = performance.now();
+    if (this.ctx) {
+      const ct = this.ctx.currentTime;
+      if (ct > this.lastCtxTime + 0.0005) {
+        this.lastCtxTime = ct;
+        this.lastCtxMoveMs = perfNow;
+        this.clockBaseSec = ct;
+        this.clockBaseMs = perfNow;
+        return ct;
+      }
+      if (perfNow - this.lastCtxMoveMs < 160) {
+        return ct;
+      }
+    }
+    return this.clockBaseSec + (perfNow - this.clockBaseMs) / 1000;
+  }
 
   public ensureContext(): AudioContext {
     if (!this.ctx) {
@@ -549,12 +572,33 @@ class SlagAudioEngine {
     }
   }
 
-  public updateProject(project: ProjectData, activePatternId: string, mode: TransportMode, metronome: boolean) {
+  public updateProject(
+    project: ProjectData,
+    activePatternId: string,
+    mode: TransportMode,
+    metronome: boolean,
+    cycleEnabled = true
+  ) {
     this.projectRef = project;
     this.currentPatternId = activePatternId;
     this.transportMode = mode;
     this.metronomeEnabled = metronome;
+    this.cycleEnabled = cycleEnabled;
     if (this.ctx) {
+      const validIds = new Set(project.channels.map((c) => c.id));
+      for (const [id, bus] of this.channelBuses.entries()) {
+        if (!validIds.has(id)) {
+          try {
+            bus.input.disconnect();
+            bus.gain.disconnect();
+            bus.delaySend.disconnect();
+            bus.reverbSend.disconnect();
+          } catch {
+            // Node already disconnected
+          }
+          this.channelBuses.delete(id);
+        }
+      }
       this.syncMaster(project.master, project.bpm);
       for (const ch of project.channels) {
         const bus = this.channelBuses.get(ch.id);
@@ -592,17 +636,19 @@ class SlagAudioEngine {
     osc.stop(when + 0.05);
   }
 
-  private scheduleStep(stepIndex: number, when: number) {
+  private scheduleStep(stepIndex: number, when: number, nowClock: number) {
     const project = this.projectRef;
     const ctx = this.ctx;
     if (!project || !ctx || !this.noiseBuffer) return;
 
     const anySolo = hasAnySolo(project.channels);
     const stepDur = stepDurationSeconds(project.bpm);
-    const swungWhen = when + getSwingOffsetSeconds(stepIndex, project.bpm, project.swing);
+    const swingOff = getSwingOffsetSeconds(stepIndex, project.bpm, project.swing);
+    const swungClock = when + swingOff;
+    const audioWhen = ctx.currentTime + Math.max(0.005, swungClock - nowClock);
 
     if (this.metronomeEnabled && stepIndex % 4 === 0) {
-      this.scheduleMetronome(when, stepIndex % 16 === 0);
+      this.scheduleMetronome(ctx.currentTime + Math.max(0.005, when - nowClock), stepIndex % 16 === 0);
     }
 
     if (this.transportMode === 'pattern') {
@@ -610,32 +656,28 @@ class SlagAudioEngine {
         project.patterns.find((p) => p.id === this.currentPatternId) ?? project.patterns[0];
       if (!pattern) return;
       const localStep = stepIndex % pattern.lengthSteps;
-      this.triggerPatternStep(pattern, localStep, project, anySolo, swungWhen, stepDur);
+      this.triggerPatternStep(pattern, localStep, project, anySolo, audioWhen, stepDur);
       this.visualQueue.push({
-        time: swungWhen,
+        time: swungClock,
         step: localStep,
         bar: Math.floor(localStep / 16),
       });
     } else {
-      const loopLenBars = Math.max(1, project.loopEndBar - project.loopStartBar);
-      const totalSongBars = Math.max(loopLenBars, getTotalSongBars(project.playlist, project.patterns, 8));
-      const loopStartStep = project.loopStartBar * 16;
-      const barFloat = (stepIndex % (totalSongBars * 16)) / 16;
+      const barFloat = stepIndex / 16;
       const activeClips = getActiveClipsAtBar(project.playlist, barFloat);
       for (const clip of activeClips) {
         const pattern = project.patterns.find((p) => p.id === clip.patternId);
         if (!pattern) continue;
         const stepInClip = (stepIndex - Math.round(clip.startBar * 16)) % pattern.lengthSteps;
         if (stepInClip >= 0) {
-          this.triggerPatternStep(pattern, stepInClip, project, anySolo, swungWhen, stepDur);
+          this.triggerPatternStep(pattern, stepInClip, project, anySolo, audioWhen, stepDur);
         }
       }
       this.visualQueue.push({
-        time: swungWhen,
+        time: swungClock,
         step: stepIndex % 16,
-        bar: (stepIndex % (totalSongBars * 16)) / 16,
+        bar: barFloat,
       });
-      void loopStartStep;
     }
   }
 
@@ -718,10 +760,16 @@ class SlagAudioEngine {
     if (!this.isPlaying || !this.ctx || !this.projectRef) return;
     const lookahead = 0.11;
     const stepDur = stepDurationSeconds(this.projectRef.bpm);
+    const nowClock = this.getClockSeconds();
 
-    while (this.nextNoteTime < this.ctx.currentTime + lookahead) {
+    // Prevent runaway catch-up if tab was backgrounded
+    if (this.nextNoteTime < nowClock - 0.5) {
+      this.nextNoteTime = nowClock + 0.02;
+    }
+
+    while (this.nextNoteTime < nowClock + lookahead) {
       const stepIdx = Math.floor(this.currentStepFloat);
-      this.scheduleStep(stepIdx, this.nextNoteTime);
+      this.scheduleStep(stepIdx, this.nextNoteTime, nowClock);
       this.nextNoteTime += stepDur;
 
       if (this.transportMode === 'pattern') {
@@ -730,11 +778,19 @@ class SlagAudioEngine {
           this.projectRef.patterns[0];
         const len = pattern ? pattern.lengthSteps : 16;
         this.currentStepFloat = (stepIdx + 1) % len;
-      } else {
+      } else if (this.cycleEnabled) {
         const endSteps = Math.max(16, Math.round(this.projectRef.loopEndBar * 16));
         const startSteps = Math.max(0, Math.round(this.projectRef.loopStartBar * 16));
         const next = stepIdx + 1;
         this.currentStepFloat = next >= endSteps ? startSteps : next;
+      } else {
+        const totalBars = Math.max(
+          this.projectRef.playlistBars,
+          getTotalSongBars(this.projectRef.playlist, this.projectRef.patterns, 8)
+        );
+        const endSteps = Math.max(16, Math.round(totalBars * 16));
+        const next = stepIdx + 1;
+        this.currentStepFloat = next >= endSteps ? 0 : next;
       }
     }
   };
@@ -742,7 +798,7 @@ class SlagAudioEngine {
   private visualTick = () => {
     if (!this.isPlaying) return;
     if (this.ctx && this.onStepCallback) {
-      const now = this.ctx.currentTime;
+      const now = this.getClockSeconds();
       let latest: { step: number; bar: number } | null = null;
       while (this.visualQueue.length > 0 && this.visualQueue[0].time <= now + 0.015) {
         const item = this.visualQueue.shift()!;
@@ -761,14 +817,24 @@ class SlagAudioEngine {
     mode: TransportMode,
     metronome: boolean,
     startStep = 0,
-    onStep?: (step: number, bar: number) => void
+    onStep?: (step: number, bar: number) => void,
+    cycleEnabled = true
   ) {
     const ctx = this.ensureContext();
-    this.updateProject(project, activePatternId, mode, metronome);
+    this.updateProject(project, activePatternId, mode, metronome, cycleEnabled);
     this.onStepCallback = onStep ?? null;
     this.isPlaying = true;
     this.visualQueue = [];
-    this.currentStepFloat = mode === 'song' ? Math.max(project.loopStartBar * 16, startStep) : startStep;
+    this.currentStepFloat =
+      mode === 'song' && cycleEnabled
+        ? Math.max(project.loopStartBar * 16, startStep)
+        : Math.max(0, startStep);
+
+    const perfNow = performance.now();
+    this.lastCtxTime = ctx.currentTime;
+    this.lastCtxMoveMs = perfNow;
+    this.clockBaseSec = ctx.currentTime;
+    this.clockBaseMs = perfNow;
     this.nextNoteTime = ctx.currentTime + 0.03;
 
     if (this.schedulerTimer !== null) window.clearInterval(this.schedulerTimer);
@@ -900,7 +966,7 @@ class SlagAudioEngine {
     masterComp.connect(masterGain);
     masterGain.connect(offline.destination);
 
-    // Build channel strips
+    // Build channel strips (matching live mixer EQ + FX chain)
     const buses = new Map<string, GainNode>();
     for (const ch of project.channels) {
       const input = offline.createGain();
@@ -908,14 +974,27 @@ class SlagAudioEngine {
       drive.curve = createDriveCurve(ch.fx.drive);
       const hp = offline.createBiquadFilter();
       hp.type = 'highpass';
-      hp.frequency.value = ch.fx.hpFilter;
+      hp.frequency.value = Math.max(20, ch.fx.hpFilter);
       const lp = offline.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = ch.fx.lpFilter;
+      lp.frequency.value = Math.min(20000, Math.max(200, ch.fx.lpFilter));
+      const eqLow = offline.createBiquadFilter();
+      eqLow.type = 'lowshelf';
+      eqLow.frequency.value = 180;
+      eqLow.gain.value = ch.fx.eqLow;
+      const eqMid = offline.createBiquadFilter();
+      eqMid.type = 'peaking';
+      eqMid.frequency.value = 1100;
+      eqMid.Q.value = 1.0;
+      eqMid.gain.value = ch.fx.eqMid;
+      const eqHigh = offline.createBiquadFilter();
+      eqHigh.type = 'highshelf';
+      eqHigh.frequency.value = 5200;
+      eqHigh.gain.value = ch.fx.eqHigh;
       const panner = offline.createStereoPanner();
-      panner.pan.value = ch.pan;
+      panner.pan.value = Math.max(-1, Math.min(1, ch.pan));
       const gain = offline.createGain();
-      gain.gain.value = ch.volume;
+      gain.gain.value = Math.max(0, Math.min(1.5, ch.volume));
       const dSend = offline.createGain();
       dSend.gain.value = ch.fx.delaySend;
       const rSend = offline.createGain();
@@ -924,7 +1003,10 @@ class SlagAudioEngine {
       input.connect(drive);
       drive.connect(hp);
       hp.connect(lp);
-      lp.connect(panner);
+      lp.connect(eqLow);
+      eqLow.connect(eqMid);
+      eqMid.connect(eqHigh);
+      eqHigh.connect(panner);
       panner.connect(gain);
       gain.connect(masterComp);
       gain.connect(dSend);

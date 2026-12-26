@@ -99,7 +99,16 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
     const targetRow = MAX_PITCH - clampedPitch;
     const targetTop = targetRow * ROW_H - el.clientHeight / 2 + ROW_H / 2;
     el.scrollTop = Math.max(0, targetTop);
-  }, [channel.id, channel.type, pattern.id]);
+
+    if (notes.length > 0) {
+      const firstStep = Math.min(...notes.map((n) => n.startStep));
+      if (firstStep >= 12) {
+        el.scrollLeft = Math.max(0, (firstStep - 4) * STEP_W);
+      } else {
+        el.scrollLeft = 0;
+      }
+    }
+  }, [channel.id, channel.type, pattern.id, notes.length]);
 
   const handleCellClick = (pitch: number, stepIndex: number) => {
     if (tool === 'erase') {

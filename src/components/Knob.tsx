@@ -103,7 +103,7 @@ export const Knob: React.FC<KnobProps> = ({
             onChange(Math.max(min, Math.min(max, clamped - delta)));
           }
         }}
-        className="relative cursor-ns-resize rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#FF9C38]"
+        className="relative cursor-ns-resize rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#3B82F6]"
         style={{ width: size, height: size }}
       >
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
