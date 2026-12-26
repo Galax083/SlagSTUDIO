@@ -8,10 +8,10 @@
   "scripts": {
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
-    "build:electron": "ELECTRON_BUILD=true vite build",
-    "build:exe": "npm run build:electron && npx --yes electron-builder --config electron/builder.json --win --publish never",
+    "build:electron": "node scripts/prepare-electron.mjs",
+    "build:exe": "node scripts/prepare-electron.mjs && npx --yes electron-builder --config electron/builder.json --win --x64 --publish never",
     "preview": "vite preview",
-    "clean": "rm -rf dist release server.js",
+    "clean": "rm -rf dist build-electron release server.js",
     "lint": "tsc --noEmit"
   },
   "dependencies": {

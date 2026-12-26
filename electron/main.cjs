@@ -1,5 +1,12 @@
 const { app, BrowserWindow, shell } = require('electron');
+const fs = require('fs');
 const path = require('path');
+
+function resolveIndexHtml() {
+  const localDist = path.join(__dirname, 'dist', 'index.html');
+  if (fs.existsSync(localDist)) return localDist;
+  return path.join(__dirname, '..', 'dist', 'index.html');
+}
 
 function createMainWindow() {
   const win = new BrowserWindow({
@@ -18,9 +25,7 @@ function createMainWindow() {
   });
 
   win.setMenuBarVisibility(false);
-
-  const indexHtml = path.join(__dirname, '..', 'dist', 'index.html');
-  win.loadFile(indexHtml);
+  win.loadFile(resolveIndexHtml());
 
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (url.startsWith('https://') || url.startsWith('http://')) {

@@ -1,15 +1,17 @@
 {
   "appId": "org.slagstudio.daw",
   "productName": "SlagStudio",
+  "npmRebuild": false,
+  "buildDependenciesFromSource": false,
   "directories": {
+    "app": "build-electron",
     "output": "release"
   },
   "files": [
-    "dist/**/*",
-    "electron/main.cjs",
-    "package.json"
+    "**/*"
   ],
   "win": {
+    "signAndEditExecutable": false,
     "target": [
       {
         "target": "nsis",
