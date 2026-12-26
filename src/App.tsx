@@ -83,9 +83,10 @@ export default function App() {
     () => project.patterns[0]?.id ?? 'pat_1'
   );
   const [selectedChannelId, setSelectedChannelId] = useState<string>(() => {
+    const rhodes = project.channels.find((c) => c.id === 'ch_rhodes');
     const arp = project.channels.find((c) => c.id === 'ch_arp');
     const firstSynth = project.channels.find((c) => c.type === 'synth');
-    return arp?.id ?? firstSynth?.id ?? project.channels[0]?.id ?? 'ch_kick';
+    return rhodes?.id ?? arp?.id ?? firstSynth?.id ?? project.channels[0]?.id ?? 'ch_kick';
   });
 
   const [cycleEnabled, setCycleEnabled] = useState(true);
@@ -480,6 +481,12 @@ export default function App() {
 
   const handleApplyFxPreset = (fxId: string) => {
     const presets: Record<string, Partial<Channel['fx']>> = {
+      tape_warmth: { drive: 0.3, eqLow: 1.5, eqHigh: -1, lpFilter: 13500 },
+      dub_echo: { delaySend: 0.62, reverbSend: 0.28 },
+      vinyl_dust: { drive: 0.18, hpFilter: 180, lpFilter: 4800, eqMid: 1.5 },
+      mpc_punch: { drive: 0.26, eqLow: 3.5, eqHigh: 1.5 },
+      spring_space: { reverbSend: 0.66, hpFilter: 220 },
+      sub_drive: { drive: 0.42, eqLow: 3.5, lpFilter: 2600 },
       distructor: { drive: 0.45, eqHigh: 2 },
       overdrive: { drive: 0.28, eqMid: 1.5 },
       fastdist: { drive: 0.65, lpFilter: 11000 },
@@ -570,10 +577,10 @@ export default function App() {
 
   return (
     <div
-      className="h-screen w-screen flex flex-col bg-[#191A1D] text-[#E6E8EE] overflow-hidden"
+      className="h-screen w-screen flex flex-col bg-[#151412] text-[#EFEAE2] overflow-hidden"
       data-playing={isPlaying ? 'true' : 'false'}
     >
-      {/* Top Logic Pro Control Bar */}
+      {/* Top SlagStudio Console Bar */}
       <TopBar
         projectName={project.name}
         bpm={project.bpm}
@@ -612,8 +619,8 @@ export default function App() {
         }}
       />
 
-      {/* Main Logic Pro 4-Pane Workspace: Library | Channel Inspector | Tracks + Docked Editor */}
-      <main className="flex-1 flex min-h-0 min-w-0 overflow-hidden bg-[#191A1D]">
+      {/* Main 4-Pane Studio Workspace: Library | Channel Inspector | Tracks + Docked Editor */}
+      <main className="flex-1 flex min-h-0 min-w-0 overflow-hidden bg-[#151412]">
         {libraryOpen && (
           <LibrarySidebar
             project={project}
@@ -721,11 +728,11 @@ export default function App() {
 
           {bottomOpen && (
             <section
-              aria-label="Editor Inferiore Logic"
-              className="flex flex-[48] flex-col min-h-0 min-w-0 border-t-2 border-[#121316] bg-[#1C1D21]"
+              aria-label="Editor Inferiore SlagStudio"
+              className="flex flex-[48] flex-col min-h-0 min-w-0 border-t-2 border-[#0F0E0C] bg-[#181614]"
             >
-              {/* Logic Pro Docked Editor Tab Strip */}
-              <div className="h-7 px-2.5 bg-[#26272D] border-b border-[#141518] flex items-center justify-between gap-2 shrink-0 select-none">
+              {/* Docked Editor Tab Strip */}
+              <div className="h-7 px-2.5 bg-[#221F1C] border-b border-[#11100E] flex items-center justify-between gap-2 shrink-0 select-none">
                 <div className="flex items-center gap-1 overflow-x-auto">
                   {(
                     [
@@ -744,20 +751,20 @@ export default function App() {
                         onClick={() => setBottomEditor(item.id)}
                         className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] text-[10px] font-semibold transition-colors whitespace-nowrap ${
                           active
-                            ? 'bg-[#2A72D5] text-white'
-                            : 'text-[#A2A7B3] hover:text-white hover:bg-[#32343C]'
+                            ? 'bg-[#C97324] text-[#FFF9F2]'
+                            : 'text-[#A89F92] hover:text-[#FFF8EE] hover:bg-[#302C27]'
                         }`}
                       >
                         <Icon className="w-3 h-3" />
                         <span>{item.label}</span>
-                        <span className="text-[9px] opacity-60 font-mono">{item.keyHint}</span>
+                        <span className="text-[9px] opacity-65 font-mono">{item.keyHint}</span>
                       </button>
                     );
                   })}
                 </div>
 
                 <div className="flex items-center gap-2 shrink-0">
-                  <span className="hidden md:inline text-[10px] text-[#8E939E] truncate max-w-[160px]">
+                  <span className="hidden md:inline text-[10px] text-[#968D80] truncate max-w-[180px]">
                     {activePattern.name} · {selectedChannel.name}
                   </span>
                   <button
@@ -765,7 +772,7 @@ export default function App() {
                     onClick={() => setBottomOpen(false)}
                     aria-label="Chiudi editor inferiore"
                     title="Chiudi pannello inferiore"
-                    className="p-0.5 rounded-[3px] text-[#8E939E] hover:text-white hover:bg-[#353740]"
+                    className="p-0.5 rounded-[3px] text-[#968D80] hover:text-[#FFF8EE] hover:bg-[#34302B]"
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>

@@ -372,4 +372,166 @@ test('parseFlpBuffer and parseMidiBuffer throw clear errors on corrupted headers
   assert.throws(() => parseMidiBuffer(garbage, 'bad.mid'));
 });
 
+test('parseFlpBuffer handles FL 21/2024 60-byte PlaylistItems and isolates Mixer FX names', () => {
+  const events: number[] = [];
+  const pushStrEv = (id: number, str: string, utf16 = false) => {
+    const raw: number[] = [];
+    if (utf16) {
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        raw.push(c & 0xff, (c >> 8) & 0xff);
+      }
+      raw.push(0, 0);
+    } else {
+      for (let i = 0; i < str.length; i++) raw.push(str.charCodeAt(i));
+      raw.push(0);
+    }
+    events.push(id, raw.length, ...raw);
+  };
 
+  // FL 21.2.3 version (Ev 199) + Title (Ev 194) + BPM 138 (Ev 156)
+  pushStrEv(199, '21.2.3.4004', false);
+  pushStrEv(194, 'FL21 Test Beat', true);
+  events.push(156, 0x10, 0x1b, 0x02, 0x00); // 138000 LE
+
+  // Channel 0: Bass Lead
+  events.push(64, 0, 0);
+  pushStrEv(203, '808 Sub Bass', true);
+
+  // Pattern 1 with 1 Piano Roll note on Channel 0
+  events.push(65, 1, 0);
+  pushStrEv(193, 'Main Bass', true);
+  const noteRec = new Uint8Array(24);
+  const nView = new DataView(noteRec.buffer);
+  nView.setUint32(0, 0, true); // tick 0
+  nView.setUint16(6, 0, true); // rackCh 0
+  nView.setUint32(8, 96, true); // 1 beat
+  nView.setUint16(12, 48, true); // C3
+  noteRec[21] = 110;
+  events.push(224, 24, ...noteRec);
+
+  // FL 21 60-byte PlaylistItems (2 clips of Pattern 1 at bar 0 and bar 4)
+  const plRecs = new Uint8Array(120);
+  const plView = new DataView(plRecs.buffer);
+  for (let i = 0; i < 2; i++) {
+    const base = i * 60;
+    plView.setUint32(base + 0, i * 96 * 4 * 4, true); // bar 0, bar 4
+    plView.setUint16(base + 4, 20480, true); // patternBase
+    plView.setUint16(base + 6, 20481, true); // pattern 1
+    plView.setUint32(base + 8, 96 * 4 * 4, true); // 4 bars
+    plView.setUint32(base + 12, 500, true); // track 1
+  }
+  events.push(233, 120, ...plRecs);
+
+  // Mixer section: Master + Fruity Limiter FX (MUST NOT overwrite Channel 0 name!)
+  pushStrEv(204, 'Master', true);
+  pushStrEv(201, 'Fruity Limiter', true);
+  pushStrEv(203, 'Fruity Limiter', true);
+
+  const total = new Uint8Array(14 + 8 + events.length);
+  const v = new DataView(total.buffer);
+  total.set([0x46, 0x4c, 0x68, 0x64], 0); // FLhd
+  v.setUint32(4, 6, true);
+  v.setUint16(12, 96, true); // ppq
+  total.set([0x46, 0x4c, 0x64, 0x74], 14); // FLdt
+  v.setUint32(18, events.length, true);
+  total.set(events, 22);
+
+  const res = parseFlpBuffer(total.buffer, 'fl21.flp');
+  assert.equal(res.project.bpm, 138);
+  assert.equal(res.project.channels[0].name, '808 Sub Bass');
+  assert.equal(res.project.playlist.length, 2);
+  assert.equal(res.project.playlist[1].startBar, 4);
+  assert.ok(res.report.notes[0].includes('FL Studio 21.2.3.4004'));
+});
+
+test('parseFlpBuffer decodes FL Studio 24/25/26 1-byte Event 172 (0xAC), guards header Ev 1, isolates Edison FX, and maps FPC Empty as drum kit', () => {
+  const events: number[] = [];
+  const pushStrEv = (id: number, str: string, utf16 = false) => {
+    const raw: number[] = [];
+    if (utf16) {
+      for (let i = 0; i < str.length; i++) {
+        const c = str.charCodeAt(i);
+        raw.push(c & 0xff, (c >> 8) & 0xff);
+      }
+      raw.push(0, 0);
+    } else {
+      for (let i = 0; i < str.length; i++) raw.push(str.charCodeAt(i));
+      raw.push(0);
+    }
+    events.push(id, raw.length, ...raw);
+  };
+
+  // FL 26.1.7.5654 version (Ev 199)
+  pushStrEv(199, '26.1.7.5654', false);
+  // FL Studio 26 1-byte Event 172 (0xAC) followed by header Ev 1 = 0 (MUST NOT inject phantom note!)
+  events.push(172, 1);
+  events.push(1, 0);
+  // BPM 87 (87000 LE = 0x000153d8)
+  events.push(156, 0xd8, 0x53, 0x01, 0x00);
+  // Empty Ev 194 title (UTF-16 null terminator) -> must keep filename 'MUstung 67'
+  events.push(194, 2, 0, 0);
+  // Second 1-byte Event 172 + header Ev 1 + Ev 0
+  events.push(172, 0);
+  events.push(1, 0);
+  events.push(0, 0);
+
+  // Pattern 1 BEFORE channels (as FL Studio 26 writes it) with 2 notes on ch 1 (Slicex) and ch 2 (FPC)
+  events.push(65, 1, 0);
+  const recs = new Uint8Array(48);
+  const rv = new DataView(recs.buffer);
+  // Note 0: rackCh 1 (Slicex), tick 0, len 96, key 60
+  rv.setUint32(0, 0, true);
+  rv.setUint16(6, 1, true);
+  rv.setUint32(8, 96, true);
+  rv.setUint16(12, 60, true);
+  recs[21] = 100;
+  // Note 1: rackCh 2 (FPC), tick 48, len 12, key 36 (GM Kick)
+  rv.setUint32(24, 48, true);
+  rv.setUint16(30, 2, true);
+  rv.setUint32(32, 12, true);
+  rv.setUint16(36, 36, true);
+  recs[45] = 115;
+  events.push(224, 48, ...recs);
+
+  // Channel 0: empty Sampler
+  events.push(64, 0, 0);
+  pushStrEv(203, 'Sampler', true);
+  // Channel 1: Slicex with custom sample name
+  events.push(64, 1, 0);
+  pushStrEv(201, 'Slicex', true);
+  pushStrEv(203, 'Lambs Bread Sampled', true);
+  // Channel 2: FPC with generic preset name 'Empty' -> must resolve to 'FPC' drum kit!
+  events.push(64, 2, 0);
+  pushStrEv(201, 'FPC', true);
+  pushStrEv(203, 'Empty', true);
+
+  // Empty Playlist (Ev 233 len=0) followed by Mixer FX Edison BEFORE any Ev 204
+  events.push(233, 0);
+  pushStrEv(201, 'Edison', true);
+
+  const total = new Uint8Array(14 + 8 + events.length);
+  const v = new DataView(total.buffer);
+  total.set([0x46, 0x4c, 0x68, 0x64], 0);
+  v.setUint32(4, 6, true);
+  v.setUint16(10, 3, true); // headerNumChannels = 3
+  v.setUint16(12, 96, true);
+  total.set([0x46, 0x4c, 0x64, 0x74], 14);
+  v.setUint32(18, events.length, true);
+  total.set(events, 22);
+
+  const res = parseFlpBuffer(total.buffer, 'MUstung 67.flp');
+  assert.equal(res.project.name, 'MUstung 67');
+  assert.equal(res.project.bpm, 87);
+  assert.equal(res.project.channels.length, 3);
+  assert.equal(res.project.channels[0].name, 'Sampler');
+  assert.equal(res.project.channels[1].name, 'Lambs Bread Sampled');
+  assert.equal(res.project.channels[2].name, 'FPC');
+  assert.equal(res.project.channels[2].type, 'drum');
+  assert.equal(res.report.noteCount, 2);
+  // Verify Sampler (ch 0) has 0 phantom notes from header Ev 1
+  const ch0 = res.project.patterns[0].channels[res.project.channels[0].id];
+  assert.equal(ch0.notes.length, 0);
+  assert.equal(ch0.steps.filter((s) => s.active).length, 0);
+  assert.ok(res.report.notes[0].includes('FL Studio 26.1.7.5654'));
+});

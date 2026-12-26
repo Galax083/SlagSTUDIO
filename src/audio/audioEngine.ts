@@ -73,6 +73,37 @@ function createDriveCurve(amount: number): Float32Array<ArrayBuffer> {
   return curve;
 }
 
+function resolveDrumHitForPitch(
+  channel: Channel,
+  midiPitch: number
+): { kind: DrumKind; pitchOffset: number } {
+  const baseKind: DrumKind = channel.drumKind ?? 'kick';
+  const isMultiPadKit =
+    /(\bfpc\b|\bkit\b|batteria|drum\s*machine|gm\s*drum|\bdrums\b|drumaxx|drumpad)/i.test(
+      channel.name
+    );
+  if (!isMultiPadKit || midiPitch < 35 || midiPitch > 59) {
+    return { kind: baseKind, pitchOffset: midiPitch - 60 };
+  }
+  if (midiPitch === 35 || midiPitch === 36) return { kind: 'kick', pitchOffset: 0 };
+  if (midiPitch === 37) return { kind: 'rim', pitchOffset: 0 };
+  if (midiPitch === 38 || midiPitch === 40) return { kind: 'snare', pitchOffset: 0 };
+  if (midiPitch === 39) return { kind: 'clap', pitchOffset: 0 };
+  if (midiPitch === 42 || midiPitch === 44) return { kind: 'hihat', pitchOffset: 0 };
+  if (midiPitch === 46) return { kind: 'openhat', pitchOffset: 0 };
+  if (
+    midiPitch === 41 ||
+    midiPitch === 43 ||
+    midiPitch === 45 ||
+    midiPitch === 47 ||
+    midiPitch === 48 ||
+    midiPitch === 50
+  ) {
+    return { kind: 'tom', pitchOffset: (midiPitch - 45) * 1.2 };
+  }
+  return { kind: 'crash', pitchOffset: 0 };
+}
+
 function triggerDrumVoice(
   ctx: BaseAudioContext,
   destination: AudioNode,
@@ -615,7 +646,8 @@ class SlagAudioEngine {
     }
     const bus = this.getOrCreateChannelBus(channel);
     if (channel.type === 'drum' && channel.drumKind) {
-      triggerDrumVoice(ctx, bus.input, this.noiseBuffer, channel.drumKind, ctx.currentTime, velocity, midiPitch - 60, channel);
+      const hit = resolveDrumHitForPitch(channel, midiPitch);
+      triggerDrumVoice(ctx, bus.input, this.noiseBuffer, hit.kind, ctx.currentTime, velocity, hit.pitchOffset, channel);
     } else {
       triggerSynthVoice(ctx, bus.input, channel, midiPitch, ctx.currentTime, durationSec, velocity);
     }
@@ -730,14 +762,15 @@ class SlagAudioEngine {
         if (note.startStep >= localStep && note.startStep < localStep + 1) {
           const offsetSec = (note.startStep - localStep) * stepDur;
           if (channel.type === 'drum' && channel.drumKind) {
+            const hit = resolveDrumHitForPitch(channel, note.pitch);
             triggerDrumVoice(
               ctx,
               bus.input,
               this.noiseBuffer,
-              channel.drumKind,
+              hit.kind,
               when + offsetSec,
               note.velocity,
-              note.pitch - 60,
+              hit.pitchOffset,
               channel
             );
           } else {
@@ -1036,7 +1069,8 @@ class SlagAudioEngine {
           if (note.startStep >= localStep && note.startStep < localStep + 1) {
             const off = (note.startStep - localStep) * stepDur;
             if (ch.type === 'drum' && ch.drumKind) {
-              triggerDrumVoice(offline, dest, noiseBuffer, ch.drumKind, when + off, note.velocity, note.pitch - 60, ch);
+              const hit = resolveDrumHitForPitch(ch, note.pitch);
+              triggerDrumVoice(offline, dest, noiseBuffer, hit.kind, when + off, note.velocity, hit.pitchOffset, ch);
             } else {
               triggerSynthVoice(offline, dest, ch, note.pitch, when + off, Math.max(0.05, note.duration * stepDur), note.velocity);
             }

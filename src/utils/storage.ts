@@ -1,6 +1,7 @@
 import type { NoteEvent, Pattern, PatternChannelData, ProjectData, StepState } from '../types/daw';
 
-const STORAGE_KEY = 'slagstudio_project_v1';
+const STORAGE_KEY = 'slagstudio_project_v2';
+const LEGACY_STORAGE_KEY = 'slagstudio_project_v1';
 
 export function createEmptySteps(length = 16): StepState[] {
   return Array.from({ length }, () => ({ active: false, velocity: 0.85, pitchOffset: 0 }));
@@ -29,9 +30,19 @@ export function saveProjectToStorage(project: ProjectData): boolean {
 export function loadProjectFromStorage(): ProjectData | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as unknown;
-    return validateProjectJson(parsed);
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      return validateProjectJson(parsed);
+    }
+    const legacy = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (legacy) {
+      const parsed = validateProjectJson(JSON.parse(legacy) as unknown);
+      // Keep user's custom/imported work, but let untouched default demo upgrade to Vinile 88
+      if (parsed && parsed.id !== 'proj_notte_milano') {
+        return parsed;
+      }
+    }
+    return null;
   } catch {
     return null;
   }

@@ -18,8 +18,9 @@ import { audioEngine } from '../audio/audioEngine';
 import { encodeProjectToMidi } from '../audio/midiExporter';
 import { importExternalProjectFiles, type ImportReport } from '../audio/projectImporters';
 import { validateProjectJson } from '../utils/storage';
+import { GoogleDriveBrowser } from './GoogleDriveBrowser';
 
-export type ProjectModalTab = 'import' | 'project' | 'export' | 'shortcuts';
+export type ProjectModalTab = 'import' | 'drive' | 'project' | 'export' | 'shortcuts';
 
 interface ProjectModalProps {
   open: boolean;
@@ -239,18 +240,19 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Gestione Progetto SlagStudio"
-        className="w-full max-w-2xl bg-[#232429] border border-[#3B3E48] rounded-[8px] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
+        className="w-full max-w-2xl bg-[#1F1D1A] border border-[#3E3830] rounded-[8px] shadow-2xl overflow-hidden flex flex-col max-h-[88vh]"
       >
-        {/* Logic Pro macOS Dialog Header */}
+        {/* SlagStudio Dialog Header */}
         <div className="lp-control-bar h-10 px-3.5 flex items-center justify-between gap-2 shrink-0">
           <div className="flex items-center gap-3 min-w-0 overflow-x-auto">
-            <span className="text-[12px] font-bold text-[#F1F3F7] whitespace-nowrap">
+            <span className="font-display text-[13px] font-bold tracking-tight text-[#F5EFE6] whitespace-nowrap">
               SlagStudio
             </span>
             <div className="flex items-center gap-1">
               {(
                 [
                   { id: 'import', label: 'Importa FL / Logic' },
+                  { id: 'drive', label: 'Google Drive' },
                   { id: 'project', label: 'Progetto' },
                   { id: 'export', label: 'Esporta WAV / MIDI' },
                   { id: 'shortcuts', label: 'Scorciatoie' },
@@ -266,8 +268,8 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                   }}
                   className={`px-2.5 py-1 text-[10px] font-semibold rounded-[4px] transition-colors whitespace-nowrap ${
                     tab === t.id
-                      ? 'bg-[#2A72D5] text-white'
-                      : 'text-[#A2A7B3] hover:text-white hover:bg-[#32343C]'
+                      ? 'bg-[#C97324] text-[#FFF9F2]'
+                      : 'text-[#A89F92] hover:text-[#FFF8EE] hover:bg-[#302C27]'
                   }`}
                 >
                   {t.label}
@@ -279,7 +281,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Chiudi finestra"
-            className="text-[#9A9FA9] hover:text-white p-1 rounded-[4px] hover:bg-[#34363F] shrink-0"
+            className="text-[#9A9082] hover:text-[#FFF8EE] p-1 rounded-[4px] hover:bg-[#322E29] shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
@@ -302,22 +304,22 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 }}
                 className={`rounded-[7px] border-2 border-dashed p-5 text-center transition-colors ${
                   dragActive
-                    ? 'border-[#60A5FA] bg-[#2A72D5]/15'
-                    : 'border-[#3B3E48] bg-[#1B1C21]'
+                    ? 'border-[#E89A42] bg-[#C97324]/15'
+                    : 'border-[#3D3730] bg-[#171513]'
                 }`}
               >
-                <Upload className="w-7 h-7 text-[#60A5FA] mx-auto mb-2" />
-                <div className="text-[13px] font-semibold text-[#ECEEF2]">
+                <Upload className="w-7 h-7 text-[#E89A42] mx-auto mb-2" />
+                <div className="font-display text-[14px] font-semibold text-[#F4ECE0]">
                   Trascina qui un progetto FL Studio, Logic Pro, ZIP o MIDI
                 </div>
-                <p className="text-[11px] text-[#9398A4] mt-1 max-w-md mx-auto">
-                  Supporta file binari <span className="text-[#E6E8EE] font-mono">.flp</span> e{' '}
-                  <span className="text-[#E6E8EE] font-mono">.zip</span> (FL Studio), cartelle{' '}
-                  <span className="text-[#E6E8EE] font-mono">.logicx</span>,{' '}
-                  <span className="text-[#E6E8EE] font-mono">MetaData.plist</span> (XML &amp;
-                  binario) e <span className="text-[#E6E8EE] font-mono">ProjectData</span> (Logic
-                  Pro), <span className="text-[#E6E8EE] font-mono">.mid</span> e{' '}
-                  <span className="text-[#E6E8EE] font-mono">.slag.json</span>.
+                <p className="text-[11px] text-[#9A9082] mt-1 max-w-md mx-auto">
+                  Supporta file binari <span className="text-[#EFEAE2] font-mono">.flp</span> e{' '}
+                  <span className="text-[#EFEAE2] font-mono">.zip</span> (FL Studio), cartelle{' '}
+                  <span className="text-[#EFEAE2] font-mono">.logicx</span>,{' '}
+                  <span className="text-[#EFEAE2] font-mono">MetaData.plist</span> (XML &amp;
+                  binario) e <span className="text-[#EFEAE2] font-mono">ProjectData</span> (Logic
+                  Pro), <span className="text-[#EFEAE2] font-mono">.mid</span> e{' '}
+                  <span className="text-[#EFEAE2] font-mono">.slag.json</span>.
                 </p>
 
                 <div className="flex flex-wrap items-center justify-center gap-2.5 mt-4">
@@ -325,7 +327,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                     type="button"
                     disabled={importing}
                     onClick={() => multiFileRef.current?.click()}
-                    className="flex items-center gap-1.5 px-3.5 py-2 bg-[#2A72D5] hover:bg-[#3A82E5] disabled:opacity-50 text-white font-semibold text-[11px] rounded-[5px] transition-colors"
+                    className="flex items-center gap-1.5 px-3.5 py-2 bg-[#C97324] hover:bg-[#DC8230] disabled:opacity-50 text-[#FFF9F2] font-semibold text-[11px] rounded-[5px] transition-colors"
                   >
                     <FileCode2 className="w-3.5 h-3.5" />
                     <span>
@@ -337,9 +339,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                     type="button"
                     disabled={importing}
                     onClick={() => logicFolderRef.current?.click()}
-                    className="flex items-center gap-1.5 px-3.5 py-2 bg-[#2E3038] hover:bg-[#3B3E48] border border-[#454854] disabled:opacity-50 text-[#ECEEF2] font-semibold text-[11px] rounded-[5px] transition-colors"
+                    className="flex items-center gap-1.5 px-3.5 py-2 bg-[#2B2723] hover:bg-[#38332D] border border-[#453E36] disabled:opacity-50 text-[#F4ECE0] font-semibold text-[11px] rounded-[5px] transition-colors"
                   >
-                    <FolderOpen className="w-3.5 h-3.5 text-[#34C759]" />
+                    <FolderOpen className="w-3.5 h-3.5 text-[#4FA872]" />
                     <span>Seleziona Cartella .logicx (Logic Pro)</span>
                   </button>
                 </div>
@@ -371,9 +373,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
               {/* Import Result Report */}
               {importReport && (
-                <div className="rounded-[6px] bg-[#16271E] border border-[#2D6E49] p-3.5 space-y-2.5">
+                <div className="rounded-[6px] bg-[#16221B] border border-[#2F6847] p-3.5 space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2 text-[#6EE7B7] font-semibold text-[12px]">
+                    <div className="flex items-center gap-2 text-[#7CE0A6] font-semibold text-[12px]">
                       <CheckCircle2 className="w-4 h-4 shrink-0" />
                       <span>
                         Importato: {importReport.projectName} ({FORMAT_LABELS[importReport.format]})
@@ -382,48 +384,50 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                     <button
                       type="button"
                       onClick={onClose}
-                      className="px-2.5 py-1 bg-[#2D9D58] hover:bg-[#34B365] text-white text-[10px] font-semibold rounded-[4px] shrink-0"
+                      className="px-2.5 py-1 bg-[#2E7E4E] hover:bg-[#38945D] text-[#F6FFF8] text-[10px] font-semibold rounded-[4px] shrink-0"
                     >
                       Apri nelle Tracce
                     </button>
                   </div>
-                  <div className="grid grid-cols-4 gap-2 text-center bg-[#121E18] rounded-[4px] p-2 font-mono text-[10px]">
+                  <div className="grid grid-cols-4 gap-2 text-center bg-[#111A15] rounded-[4px] p-2 font-mono text-[10px]">
                     <div>
-                      <div className="text-[#7FA891]">BPM</div>
-                      <div className="text-[#E6F8EE] font-semibold">{importReport.bpm}</div>
+                      <div className="text-[#82AD94]">BPM</div>
+                      <div className="text-[#EBF9F0] font-semibold">{importReport.bpm}</div>
                     </div>
                     <div>
-                      <div className="text-[#7FA891]">Tracce</div>
-                      <div className="text-[#E6F8EE] font-semibold">{importReport.channelCount}</div>
+                      <div className="text-[#82AD94]">Tracce</div>
+                      <div className="text-[#EBF9F0] font-semibold">{importReport.channelCount}</div>
                     </div>
                     <div>
-                      <div className="text-[#7FA891]">Regioni</div>
-                      <div className="text-[#E6F8EE] font-semibold">{importReport.patternCount}</div>
+                      <div className="text-[#82AD94]">Regioni</div>
+                      <div className="text-[#EBF9F0] font-semibold">{importReport.patternCount}</div>
                     </div>
                     <div>
-                      <div className="text-[#7FA891]">Note / Step</div>
-                      <div className="text-[#E6F8EE] font-semibold">{importReport.noteCount}</div>
+                      <div className="text-[#82AD94]">Note / Step</div>
+                      <div className="text-[#EBF9F0] font-semibold">{importReport.noteCount}</div>
                     </div>
                   </div>
                   {importReport.tracks && importReport.tracks.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5">
+                    <div className="grid grid-cols-2 gap-x-4 gap-y-1 border-t border-[#254A34] pt-2 text-[10px] font-mono">
                       {importReport.tracks.slice(0, 10).map((tr, i) => (
-                        <span
+                        <div
                           key={i}
-                          className="px-2 py-0.5 rounded-[4px] bg-[#101A14] border border-[#244E36] text-[10px] font-mono text-[#A7E6C1]"
+                          className="flex items-center justify-between gap-2 text-[#B8E6CA] py-0.5 border-b border-[#1E3A2A]/60"
                         >
-                          {tr.name}
-                          {tr.noteCount > 0
-                            ? ` (${tr.noteCount} note)`
-                            : tr.stepCount > 0
-                            ? ` (${tr.stepCount} step)`
-                            : ''}
-                        </span>
+                          <span className="truncate">{tr.name}</span>
+                          <span className="text-[#7FA891] shrink-0">
+                            {tr.noteCount > 0
+                              ? `${tr.noteCount} note`
+                              : tr.stepCount > 0
+                              ? `${tr.stepCount} step`
+                              : 'vuota'}
+                          </span>
+                        </div>
                       ))}
                       {importReport.tracks.length > 10 && (
-                        <span className="px-2 py-0.5 text-[10px] font-mono text-[#7FA891]">
-                          +{importReport.tracks.length - 10} altre
-                        </span>
+                        <div className="text-[#7FA891] pt-0.5">
+                          +{importReport.tracks.length - 10} altre tracce
+                        </div>
                       )}
                     </div>
                   )}
@@ -437,7 +441,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
               {/* Import Error */}
               {importError && (
-                <div className="rounded-[6px] bg-[#2D1719] border border-[#7F2D33] p-3 flex items-start gap-2 text-[11px] text-[#FCA5A5]">
+                <div className="rounded-[6px] bg-[#2D1816] border border-[#7E312B] p-3 flex items-start gap-2 text-[11px] text-[#FCA5A5]">
                   <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>{importError}</span>
                 </div>
@@ -445,24 +449,24 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
 
               {/* Compatibility Matrix */}
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-[11px]">
-                <div className="bg-[#1D1E23] border border-[#2F323B] rounded-[6px] p-3 space-y-1">
-                  <div className="font-semibold text-[#F59E0B]">FL Studio (.flp / .zip)</div>
-                  <p className="text-[#9A9FA9] text-[10px] leading-relaxed">
+                <div className="bg-[#191714] border border-[#302B25] rounded-[6px] p-3 space-y-1">
+                  <div className="font-semibold text-[#E89A42]">FL Studio (.flp / .zip)</div>
+                  <p className="text-[#9A9082] text-[10px] leading-relaxed">
                     Decodifica BPM, titolo, nomi sample/plugin, Step Sequencer, note Piano Roll
                     multi-battuta e clip Playlist.
                   </p>
                 </div>
-                <div className="bg-[#1D1E23] border border-[#2F323B] rounded-[6px] p-3 space-y-1">
-                  <div className="font-semibold text-[#60A5FA]">Logic Pro (.logicx / .zip)</div>
-                  <p className="text-[#9A9FA9] text-[10px] leading-relaxed">
-                    Legge <span className="font-mono text-[#CFD2DA]">MetaData.plist</span> (XML e
+                <div className="bg-[#191714] border border-[#302B25] rounded-[6px] p-3 space-y-1">
+                  <div className="font-semibold text-[#DCA832]">Logic Pro (.logicx / .zip)</div>
+                  <p className="text-[#9A9082] text-[10px] leading-relaxed">
+                    Legge <span className="font-mono text-[#D6CEC2]">MetaData.plist</span> (XML e
                     binario bplist00), BPM, tonalità, tracce e{' '}
-                    <span className="font-mono text-[#CFD2DA]">.mid</span> inclusi.
+                    <span className="font-mono text-[#D6CEC2]">.mid</span> inclusi.
                   </p>
                 </div>
-                <div className="bg-[#1D1E23] border border-[#2F323B] rounded-[6px] p-3 space-y-1">
-                  <div className="font-semibold text-[#34C759]">MIDI Multitraccia (.mid)</div>
-                  <p className="text-[#9A9FA9] text-[10px] leading-relaxed">
+                <div className="bg-[#191714] border border-[#302B25] rounded-[6px] p-3 space-y-1">
+                  <div className="font-semibold text-[#4FA872]">MIDI Multitraccia (.mid)</div>
+                  <p className="text-[#9A9082] text-[10px] leading-relaxed">
                     Importa fino a 24 tracce, tempo, batteria canale 10 e melodie esportate da
                     Logic Pro o FL Studio.
                   </p>
@@ -471,19 +475,81 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
             </div>
           )}
 
+          {/* GOOGLE DRIVE TAB */}
+          {tab === 'drive' && (
+            <div className="space-y-4">
+              <GoogleDriveBrowser
+                importingProject={importing}
+                onFilesReady={async (picked) => {
+                  await handleImportFiles(picked);
+                }}
+              />
+
+              {importReport && (
+                <div className="rounded-[6px] bg-[#16221B] border border-[#2F6847] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-[#7CE0A6] font-semibold text-[12px]">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      <span>
+                        Importato da Drive: {importReport.projectName} ({FORMAT_LABELS[importReport.format]})
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={onClose}
+                      className="px-2.5 py-1 bg-[#2E7E4E] hover:bg-[#38945D] text-[#F6FFF8] text-[10px] font-semibold rounded-[4px] shrink-0"
+                    >
+                      Apri nelle Tracce
+                    </button>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 text-center bg-[#111A15] rounded-[4px] p-2 font-mono text-[10px]">
+                    <div>
+                      <div className="text-[#82AD94]">BPM</div>
+                      <div className="text-[#EBF9F0] font-semibold">{importReport.bpm}</div>
+                    </div>
+                    <div>
+                      <div className="text-[#82AD94]">Tracce</div>
+                      <div className="text-[#EBF9F0] font-semibold">{importReport.channelCount}</div>
+                    </div>
+                    <div>
+                      <div className="text-[#82AD94]">Regioni</div>
+                      <div className="text-[#EBF9F0] font-semibold">{importReport.patternCount}</div>
+                    </div>
+                    <div>
+                      <div className="text-[#82AD94]">Note / Step</div>
+                      <div className="text-[#EBF9F0] font-semibold">{importReport.noteCount}</div>
+                    </div>
+                  </div>
+                  <ul className="space-y-1 text-[11px] text-[#B8E6CD]">
+                    {importReport.notes.map((line, i) => (
+                      <li key={i}>• {line}</li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {importError && (
+                <div className="rounded-[6px] bg-[#2D1816] border border-[#7E312B] p-3 flex items-start gap-2 text-[11px] text-[#FCA5A5]">
+                  <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{importError}</span>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* PROJECT TAB */}
           {tab === 'project' && (
             <>
               <div className="space-y-1.5">
-                <label className="text-[11px] font-semibold text-[#CFD2DA]" htmlFor="proj-name">
-                  Nome progetto
+                <label className="text-[11px] font-semibold text-[#D6CEC2]" htmlFor="proj-name">
+                  Nome sessione
                 </label>
                 <input
                   id="proj-name"
                   type="text"
                   value={project.name}
                   onChange={(e) => onRenameProject(e.target.value)}
-                  className="w-full px-2.5 py-1.5 bg-[#18191D] border border-[#383B44] rounded-[5px] text-[#ECEEF2] focus:outline-none focus:border-[#3B82F6]"
+                  className="w-full px-2.5 py-1.5 bg-[#161412] border border-[#3B352E] rounded-[5px] text-[#F4ECE0] focus:outline-none focus:border-[#E89A42]"
                 />
               </div>
 
@@ -494,25 +560,25 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                     onNewProject();
                     onClose();
                   }}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#2F3139] hover:bg-[#3B3E48] border border-[#141518] rounded-[5px] text-[#E6E8EE] font-semibold text-[11px]"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#2B2723] hover:bg-[#38332D] border border-[#141210] rounded-[5px] text-[#EFEAE2] font-semibold text-[11px]"
                 >
-                  <Plus className="w-3.5 h-3.5 text-[#34C759]" />
-                  <span>Nuovo progetto vuoto</span>
+                  <Plus className="w-3.5 h-3.5 text-[#4FA872]" />
+                  <span>Nuova sessione vuota</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleExportJson}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#2F3139] hover:bg-[#3B3E48] border border-[#141518] rounded-[5px] text-[#E6E8EE] font-semibold text-[11px]"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#2B2723] hover:bg-[#38332D] border border-[#141210] rounded-[5px] text-[#EFEAE2] font-semibold text-[11px]"
                 >
-                  <Download className="w-3.5 h-3.5 text-[#60A5FA]" />
+                  <Download className="w-3.5 h-3.5 text-[#E89A42]" />
                   <span>Salva .slag.json</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => jsonFileRef.current?.click()}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#2F3139] hover:bg-[#3B3E48] border border-[#141518] rounded-[5px] text-[#E6E8EE] font-semibold text-[11px]"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-[#2B2723] hover:bg-[#38332D] border border-[#141210] rounded-[5px] text-[#EFEAE2] font-semibold text-[11px]"
                 >
-                  <Upload className="w-3.5 h-3.5 text-[#E5B526]" />
+                  <Upload className="w-3.5 h-3.5 text-[#DCA832]" />
                   <span>Apri .slag.json</span>
                 </button>
                 <input
@@ -528,11 +594,11 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 />
               </div>
 
-              <div className="space-y-1.5 pt-2 border-t border-[#32343D]">
-                <div className="text-[11px] font-semibold text-[#CFD2DA]">
-                  Progetti demo inclusi
+              <div className="space-y-1.5 pt-2 border-t border-[#342F29]">
+                <div className="text-[11px] font-semibold text-[#D6CEC2]">
+                  Sessioni demo incluse
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
                   {DEMO_PROJECTS.map((demo) => (
                     <button
                       key={demo.id}
@@ -541,10 +607,14 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                         onLoadProject(demo);
                         onClose();
                       }}
-                      className="p-2.5 bg-[#1E1F24] hover:bg-[#2B2E36] border border-[#32353E] rounded-[5px] text-left transition-colors"
+                      className={`p-2.5 border rounded-[5px] text-left transition-colors ${
+                        project.id === demo.id
+                          ? 'bg-[#2E261E] border-[#C97324]'
+                          : 'bg-[#191714] hover:bg-[#27231F] border-[#332E28]'
+                      }`}
                     >
-                      <div className="font-semibold text-[#ECEEF2] truncate">{demo.name}</div>
-                      <div className="text-[10px] font-mono tabular-nums text-[#8E939E] mt-0.5">
+                      <div className="font-semibold text-[#F4ECE0] truncate">{demo.name}</div>
+                      <div className="text-[10px] font-mono tabular-nums text-[#968D80] mt-0.5">
                         {demo.bpm} BPM · {demo.channels.length} tracce
                       </div>
                     </button>
@@ -557,9 +627,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
           {/* EXPORT TAB */}
           {tab === 'export' && (
             <div className="space-y-4">
-              <div className="bg-[#1D1E23] border border-[#30333C] rounded-[6px] p-3.5 space-y-3">
-                <div className="flex items-center gap-2 text-[#ECEEF2] font-semibold">
-                  <FileAudio className="w-4 h-4 text-[#60A5FA]" />
+              <div className="bg-[#191714] border border-[#302B25] rounded-[6px] p-3.5 space-y-3">
+                <div className="flex items-center gap-2 text-[#F4ECE0] font-semibold">
+                  <FileAudio className="w-4 h-4 text-[#E89A42]" />
                   <span>Bounce Audio WAV (44.1 kHz / 16-bit Stereo)</span>
                 </div>
                 <div className="flex items-center gap-2">
@@ -568,8 +638,8 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                     onClick={() => setExportMode('pattern')}
                     className={`px-3 py-1 rounded-[4px] text-[11px] font-semibold border ${
                       exportMode === 'pattern'
-                        ? 'bg-[#2A72D5] border-[#60A5FA] text-white'
-                        : 'bg-[#26282F] border-[#15161A] text-[#A4A9B5]'
+                        ? 'bg-[#C97324] border-[#F0A955] text-[#FFF9F2]'
+                        : 'bg-[#25221E] border-[#141210] text-[#A69D90]'
                     }`}
                   >
                     Solo Regione corrente
@@ -579,8 +649,8 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                     onClick={() => setExportMode('song')}
                     className={`px-3 py-1 rounded-[4px] text-[11px] font-semibold border ${
                       exportMode === 'song'
-                        ? 'bg-[#2D9D58] border-[#4ADE80] text-white'
-                        : 'bg-[#26282F] border-[#15161A] text-[#A4A9B5]'
+                        ? 'bg-[#2E7E4E] border-[#4FA872] text-[#F6FFF8]'
+                        : 'bg-[#25221E] border-[#141210] text-[#A69D90]'
                     }`}
                   >
                     Intero Arrangiamento (Ciclo)
@@ -588,9 +658,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 </div>
 
                 {exporting && (
-                  <div className="w-full h-2 bg-[#141518] rounded-full overflow-hidden">
+                  <div className="w-full h-2 bg-[#12100E] rounded-full overflow-hidden">
                     <div
-                      className="h-full bg-[#34C759] transition-all duration-200"
+                      className="h-full bg-[#4FA872] transition-all duration-200"
                       style={{ width: `${progress}%` }}
                     />
                   </div>
@@ -600,18 +670,18 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                   type="button"
                   disabled={exporting}
                   onClick={() => void handleExportWav()}
-                  className="px-4 py-1.5 bg-[#2A72D5] hover:bg-[#3A82E5] disabled:opacity-50 text-white font-semibold rounded-[5px] text-[11px]"
+                  className="px-4 py-1.5 bg-[#C97324] hover:bg-[#DC8230] disabled:opacity-50 text-[#FFF9F2] font-semibold rounded-[5px] text-[11px]"
                 >
                   {exporting ? 'Bounce in corso...' : 'Bounce & Scarica WAV'}
                 </button>
               </div>
 
-              <div className="bg-[#1D1E23] border border-[#30333C] rounded-[6px] p-3.5 space-y-2">
-                <div className="flex items-center gap-2 text-[#ECEEF2] font-semibold">
-                  <Music2 className="w-4 h-4 text-[#34C759]" />
+              <div className="bg-[#191714] border border-[#302B25] rounded-[6px] p-3.5 space-y-2">
+                <div className="flex items-center gap-2 text-[#F4ECE0] font-semibold">
+                  <Music2 className="w-4 h-4 text-[#4FA872]" />
                   <span>Esporta MIDI Standard (.mid) per Logic Pro e FL Studio</span>
                 </div>
-                <p className="text-[11px] text-[#9A9FA9]">
+                <p className="text-[11px] text-[#9A9082]">
                   Esporta in formato SMF 1 multitraccia da importare direttamente in Logic Pro o FL
                   Studio.
                 </p>
@@ -619,14 +689,14 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                   <button
                     type="button"
                     onClick={() => handleExportMidi(true)}
-                    className="px-3 py-1.5 bg-[#2A2C34] hover:bg-[#373A44] border border-[#424652] rounded-[5px] text-[11px] font-semibold text-[#D6E8FF]"
+                    className="px-3 py-1.5 bg-[#292520] hover:bg-[#36312A] border border-[#453E36] rounded-[5px] text-[11px] font-semibold text-[#F5D8B2]"
                   >
                     Esporta Regione (.mid)
                   </button>
                   <button
                     type="button"
                     onClick={() => handleExportMidi(false)}
-                    className="px-3 py-1.5 bg-[#2A2C34] hover:bg-[#373A44] border border-[#424652] rounded-[5px] text-[11px] font-semibold text-[#C6F6D5]"
+                    className="px-3 py-1.5 bg-[#292520] hover:bg-[#36312A] border border-[#453E36] rounded-[5px] text-[11px] font-semibold text-[#B9E9CA]"
                   >
                     Esporta Intera Song (.mid)
                   </button>
@@ -638,9 +708,9 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
           {/* SHORTCUTS TAB */}
           {tab === 'shortcuts' && (
             <div className="space-y-2.5">
-              <div className="flex items-center gap-2 text-[#ECEEF2] font-semibold">
-                <Keyboard className="w-4 h-4 text-[#60A5FA]" />
-                <span>Scorciatoie stile Logic Pro</span>
+              <div className="flex items-center gap-2 text-[#F4ECE0] font-semibold">
+                <Keyboard className="w-4 h-4 text-[#E89A42]" />
+                <span>Scorciatoie da tastiera SlagStudio</span>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px]">
                 {[
@@ -659,10 +729,10 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
                 ].map(([k, desc]) => (
                   <div
                     key={k}
-                    className="flex items-center justify-between px-2.5 py-1.5 bg-[#1D1E23] border border-[#2F323B] rounded-[4px]"
+                    className="flex items-center justify-between px-2.5 py-1.5 bg-[#191714] border border-[#302B25] rounded-[4px]"
                   >
-                    <span className="font-mono text-[#60A5FA] font-semibold">{k}</span>
-                    <span className="text-[#CFD2DA]">{desc}</span>
+                    <span className="font-mono text-[#E89A42] font-semibold">{k}</span>
+                    <span className="text-[#D6CEC2]">{desc}</span>
                   </div>
                 ))}
               </div>
@@ -670,7 +740,7 @@ export const ProjectModal: React.FC<ProjectModalProps> = ({
           )}
 
           {statusMsg && (
-            <div className="px-3 py-2 bg-[#16271E] border border-[#2D6E49] rounded-[5px] text-[11px] text-[#A7F3D0]">
+            <div className="px-3 py-2 bg-[#16221B] border border-[#2F6847] rounded-[5px] text-[11px] text-[#9BE8BA]">
               {statusMsg}
             </div>
           )}

@@ -11,14 +11,14 @@ import type {
 } from '../types/daw';
 
 export const CHANNEL_COLORS = [
-  '#E8833A', // Warm Amber
-  '#3BA4A0', // Studio Teal
-  '#5B87C9', // Slate Blue
-  '#70AD6E', // Sage Green
-  '#C96864', // Muted Coral
-  '#C9A44C', // Analog Ochre
-  '#9374B8', // Muted Plum
-  '#6E9BB5', // Steel Cyan
+  '#DE8335', // Tape Amber
+  '#4A9E6B', // Dub Sage
+  '#CCA045', // Analog Ochre
+  '#C95F52', // Terracotta
+  '#46938E', // Vintage Teal
+  '#9472A8', // Smoked Plum
+  '#B8704B', // Burnished Copper
+  '#8F8A72', // Warm Olive Sand
 ] as const;
 
 export const DEFAULT_FX: ChannelEffects = {
@@ -33,6 +33,106 @@ export const DEFAULT_FX: ChannelEffects = {
 };
 
 export const SYNTH_PRESETS: Record<string, SynthParams> = {
+  rhodes_vinile: {
+    presetName: 'Rhodes Vinile',
+    osc1Wave: 'sine',
+    osc2Wave: 'triangle',
+    osc2Mix: 0.36,
+    osc2Detune: 5,
+    osc2Octave: 1,
+    subLevel: 0.14,
+    fmAmount: 0.16,
+    fmRatio: 3,
+    attack: 0.012,
+    decay: 0.62,
+    sustain: 0.28,
+    release: 0.52,
+    filterType: 'lowpass',
+    filterCutoff: 1850,
+    filterResonance: 1.1,
+    filterEnvAmount: 950,
+    lfoRate: 1.6,
+    lfoAmount: 0.18,
+    glide: 0,
+    drumTone: 1,
+    drumDecay: 1,
+    drumSnap: 0.5,
+  },
+  dub_sub: {
+    presetName: 'Basso Dub Sub',
+    osc1Wave: 'sine',
+    osc2Wave: 'triangle',
+    osc2Mix: 0.22,
+    osc2Detune: 3,
+    osc2Octave: 0,
+    subLevel: 0.68,
+    fmAmount: 0.04,
+    fmRatio: 1,
+    attack: 0.01,
+    decay: 0.44,
+    sustain: 0.52,
+    release: 0.28,
+    filterType: 'lowpass',
+    filterCutoff: 420,
+    filterResonance: 1.4,
+    filterEnvAmount: 420,
+    lfoRate: 0.8,
+    lfoAmount: 0.04,
+    glide: 0.05,
+    drumTone: 1,
+    drumDecay: 1,
+    drumSnap: 0.5,
+  },
+  dub_organ: {
+    presetName: 'Organo Dub',
+    osc1Wave: 'triangle',
+    osc2Wave: 'square',
+    osc2Mix: 0.34,
+    osc2Detune: 7,
+    osc2Octave: 1,
+    subLevel: 0.16,
+    fmAmount: 0.14,
+    fmRatio: 2,
+    attack: 0.008,
+    decay: 0.22,
+    sustain: 0.44,
+    release: 0.18,
+    filterType: 'bandpass',
+    filterCutoff: 1450,
+    filterResonance: 1.8,
+    filterEnvAmount: 1100,
+    lfoRate: 3.4,
+    lfoAmount: 0.12,
+    glide: 0,
+    drumTone: 1,
+    drumDecay: 1,
+    drumSnap: 0.5,
+  },
+  chop_pluck: {
+    presetName: 'Chop Lo-Fi',
+    osc1Wave: 'sawtooth',
+    osc2Wave: 'triangle',
+    osc2Mix: 0.48,
+    osc2Detune: -9,
+    osc2Octave: 0,
+    subLevel: 0.12,
+    fmAmount: 0.11,
+    fmRatio: 2,
+    attack: 0.006,
+    decay: 0.24,
+    sustain: 0.12,
+    release: 0.26,
+    filterType: 'lowpass',
+    filterCutoff: 1380,
+    filterResonance: 2.4,
+    filterEnvAmount: 1900,
+    lfoRate: 2.1,
+    lfoAmount: 0.14,
+    glide: 0,
+    drumTone: 1,
+    drumDecay: 1,
+    drumSnap: 0.5,
+  },
   bass_808: {
     presetName: 'Basso 808 Sub',
     osc1Wave: 'sine',
@@ -216,6 +316,28 @@ export const CHORD_PROGRESSIONS: {
   mood: string;
   chords: { root: number; intervals: number[]; startStep: number; duration: number }[];
 }[] = [
+  {
+    id: 'dub_min7',
+    name: 'Dub Minore 7a (Cm)',
+    mood: 'Caldo · Dub',
+    chords: [
+      { root: 48, intervals: [0, 3, 7, 10], startStep: 0, duration: 6 },
+      { root: 48, intervals: [0, 3, 7, 10], startStep: 6, duration: 2 },
+      { root: 44, intervals: [0, 4, 7, 11], startStep: 8, duration: 4 },
+      { root: 43, intervals: [0, 3, 7, 10], startStep: 12, duration: 4 },
+    ],
+  },
+  {
+    id: 'boombap_jazz',
+    name: 'Boom-Bap Jazz (Dm)',
+    mood: 'Polveroso',
+    chords: [
+      { root: 50, intervals: [0, 3, 7, 10], startStep: 0, duration: 4 },
+      { root: 55, intervals: [0, 4, 7, 10], startStep: 4, duration: 4 },
+      { root: 48, intervals: [0, 4, 7, 11], startStep: 8, duration: 4 },
+      { root: 45, intervals: [0, 3, 7, 10], startStep: 12, duration: 4 },
+    ],
+  },
   {
     id: 'house_min',
     name: 'House Notturno (Am)',
@@ -642,13 +764,251 @@ function createSynthwave80(): ProjectData {
   };
 }
 
-export function createEmptyProject(name = 'Nuovo Progetto'): ProjectData {
+function createVinile88(): ProjectData {
   const channels: Channel[] = [
-    makeDrumChannel('ch_kick', 'Cassa', 'kick', '#E8833A', 0.92),
-    makeDrumChannel('ch_snare', 'Rullante', 'snare', '#C96864', 0.74),
-    makeDrumChannel('ch_hat', 'Hi-Hat', 'hihat', '#3BA4A0', 0.56),
-    makeSynthChannel('ch_bass', 'Basso', '#5B87C9', 0.8, SYNTH_PRESETS.bass_808),
-    makeSynthChannel('ch_synth', 'Sintetizzatore', '#70AD6E', 0.58, SYNTH_PRESETS.pluck_arp),
+    makeDrumChannel(
+      'ch_kick',
+      'Cassa Polverosa',
+      'kick',
+      '#DE8335',
+      0.95,
+      { drive: 0.22, eqLow: 2.5, lpFilter: 9500, reverbSend: 0.03 },
+      { drumTone: 0.88, drumDecay: 1.08, drumSnap: 0.72 }
+    ),
+    makeDrumChannel(
+      'ch_snare',
+      'Rullante Rim',
+      'snare',
+      '#C95F52',
+      0.76,
+      { drive: 0.14, eqMid: 1.5, lpFilter: 11500, reverbSend: 0.28 },
+      { drumTone: 0.96, drumDecay: 0.86, drumSnap: 0.82 }
+    ),
+    makeDrumChannel(
+      'ch_hat',
+      'Hi-Hat Swing',
+      'hihat',
+      '#46938E',
+      0.52,
+      { hpFilter: 480, lpFilter: 10500, reverbSend: 0.1 },
+      { drumDecay: 0.68 }
+    ),
+    makeDrumChannel(
+      'ch_rim',
+      'Percussioni Dub',
+      'rim',
+      '#CCA045',
+      0.56,
+      { delaySend: 0.56, reverbSend: 0.36 },
+      { drumTone: 1.08, drumDecay: 0.92 }
+    ),
+    makeSynthChannel('ch_bass', 'Basso Dub Sub', '#B8704B', 0.88, SYNTH_PRESETS.dub_sub, 0, {
+      drive: 0.18,
+      eqLow: 3,
+      lpFilter: 2400,
+      reverbSend: 0.02,
+    }),
+    makeSynthChannel('ch_rhodes', 'Rhodes Vinile', '#4A9E6B', 0.58, SYNTH_PRESETS.rhodes_vinile, -0.14, {
+      drive: 0.12,
+      hpFilter: 140,
+      lpFilter: 6800,
+      delaySend: 0.24,
+      reverbSend: 0.44,
+    }),
+    makeSynthChannel('ch_chop', 'Chop Elettrico', '#DE8335', 0.54, SYNTH_PRESETS.chop_pluck, 0.22, {
+      hpFilter: 240,
+      lpFilter: 5200,
+      delaySend: 0.54,
+      reverbSend: 0.34,
+    }),
+    makeSynthChannel('ch_texture', 'Texture Nastro', '#9472A8', 0.38, SYNTH_PRESETS.warm_pad, -0.08, {
+      hpFilter: 260,
+      lpFilter: 4200,
+      delaySend: 0.2,
+      reverbSend: 0.58,
+    }),
+  ];
+
+  const pat1: Pattern = {
+    id: 'pat_v1',
+    name: 'Groove 88',
+    color: '#DE8335',
+    lengthSteps: 16,
+    channels: {
+      ch_kick: { steps: stepsFromBinary('X......x..X..g..'), notes: [] },
+      ch_snare: { steps: stepsFromBinary('....X.......X..g'), notes: [] },
+      ch_hat: { steps: stepsFromBinary('x.g.x.g.x.g.x.gx'), notes: [] },
+      ch_rim: { steps: stepsFromBinary('..g.......g...x.'), notes: [] },
+      ch_bass: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vb1', 36, 0, 3.5, 0.94),
+          makeNote('vb2', 36, 7, 1, 0.78),
+          makeNote('vb3', 39, 8, 2, 0.86),
+          makeNote('vb4', 36, 10, 2, 0.92),
+          makeNote('vb5', 34, 12, 2, 0.88),
+          makeNote('vb6', 31, 14, 2, 0.84),
+        ],
+      },
+      ch_rhodes: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vr1', 48, 0, 6, 0.74),
+          makeNote('vr2', 51, 0, 6, 0.7),
+          makeNote('vr3', 55, 0, 6, 0.68),
+          makeNote('vr4', 58, 0, 6, 0.66),
+          makeNote('vr5', 56, 8, 4, 0.72),
+          makeNote('vr6', 60, 8, 4, 0.68),
+          makeNote('vr7', 63, 8, 4, 0.66),
+          makeNote('vr8', 55, 12, 4, 0.72),
+          makeNote('vr9', 58, 12, 4, 0.68),
+          makeNote('vr10', 62, 12, 4, 0.64),
+        ],
+      },
+      ch_chop: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vc1', 63, 2, 1, 0.78),
+          makeNote('vc2', 67, 2, 1, 0.74),
+          makeNote('vc3', 65, 6, 1, 0.72),
+          makeNote('vc4', 63, 10, 1, 0.82),
+          makeNote('vc5', 67, 10, 1, 0.76),
+          makeNote('vc6', 62, 14, 1.5, 0.74),
+        ],
+      },
+      ch_texture: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vt1', 60, 0, 16, 0.46),
+          makeNote('vt2', 67, 0, 16, 0.42),
+        ],
+      },
+    },
+  };
+
+  const pat2: Pattern = {
+    id: 'pat_v2',
+    name: 'Intro Vinile',
+    color: '#4A9E6B',
+    lengthSteps: 16,
+    channels: {
+      ch_kick: { steps: stepsFromBinary('x.........x.....'), notes: [] },
+      ch_snare: { steps: stepsFromBinary('................'), notes: [] },
+      ch_hat: { steps: stepsFromBinary('g...g...g...g...'), notes: [] },
+      ch_rim: { steps: stepsFromBinary('......x.......g.'), notes: [] },
+      ch_bass: { steps: stepsFromBinary('................'), notes: [] },
+      ch_rhodes: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vir1', 48, 0, 8, 0.72),
+          makeNote('vir2', 51, 0, 8, 0.68),
+          makeNote('vir3', 55, 0, 8, 0.65),
+          makeNote('vir4', 58, 0, 8, 0.62),
+          makeNote('vir5', 53, 8, 8, 0.7),
+          makeNote('vir6', 56, 8, 8, 0.66),
+          makeNote('vir7', 60, 8, 8, 0.64),
+        ],
+      },
+      ch_chop: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vic1', 67, 4, 1.5, 0.64),
+          makeNote('vic2', 63, 12, 1.5, 0.66),
+        ],
+      },
+      ch_texture: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vit1', 60, 0, 16, 0.5),
+          makeNote('vit2', 63, 0, 16, 0.44),
+        ],
+      },
+    },
+  };
+
+  const pat3: Pattern = {
+    id: 'pat_v3',
+    name: 'Dub Break',
+    color: '#CCA045',
+    lengthSteps: 16,
+    channels: {
+      ch_kick: { steps: stepsFromBinary('X.....x...X....x'), notes: [] },
+      ch_snare: { steps: stepsFromBinary('....X.......X...'), notes: [] },
+      ch_hat: { steps: stepsFromBinary('x.xxx.g.x.xxx.gx'), notes: [] },
+      ch_rim: { steps: stepsFromBinary('..x...g...x...x.'), notes: [] },
+      ch_bass: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vdb1', 36, 0, 2.5, 0.96),
+          makeNote('vdb2', 43, 3, 1, 0.8),
+          makeNote('vdb3', 39, 6, 2, 0.88),
+          makeNote('vdb4', 36, 8, 2.5, 0.94),
+          makeNote('vdb5', 34, 11, 2, 0.86),
+          makeNote('vdb6', 31, 13, 3, 0.9),
+        ],
+      },
+      ch_rhodes: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vdr1', 48, 0, 4, 0.72),
+          makeNote('vdr2', 55, 0, 4, 0.66),
+          makeNote('vdr3', 58, 0, 4, 0.64),
+          makeNote('vdr4', 53, 8, 4, 0.7),
+          makeNote('vdr5', 60, 8, 4, 0.66),
+        ],
+      },
+      ch_chop: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vdc1', 63, 2, 1, 0.84),
+          makeNote('vdc2', 67, 2, 1, 0.8),
+          makeNote('vdc3', 70, 6, 1, 0.82),
+          makeNote('vdc4', 67, 10, 1, 0.84),
+          makeNote('vdc5', 65, 14, 1, 0.78),
+        ],
+      },
+      ch_texture: {
+        steps: stepsFromBinary('................'),
+        notes: [
+          makeNote('vdt1', 60, 0, 16, 0.44),
+          makeNote('vdt2', 67, 0, 16, 0.4),
+        ],
+      },
+    },
+  };
+
+  return {
+    id: 'proj_vinile_88',
+    name: 'Vinile 88',
+    bpm: 88,
+    swing: 0.24,
+    timeSignature: [4, 4],
+    rootNote: 0, // C minor
+    scale: 'minor',
+    playlistBars: 16,
+    loopStartBar: 0,
+    loopEndBar: 8,
+    channels,
+    patterns: [pat1, pat2, pat3],
+    playlist: [
+      { id: 'vclip_1', patternId: 'pat_v2', trackIndex: 5, startBar: 0, lengthBars: 2 },
+      { id: 'vclip_2', patternId: 'pat_v1', trackIndex: 0, startBar: 2, lengthBars: 4 },
+      { id: 'vclip_3', patternId: 'pat_v1', trackIndex: 4, startBar: 2, lengthBars: 4 },
+      { id: 'vclip_4', patternId: 'pat_v3', trackIndex: 0, startBar: 6, lengthBars: 2 },
+      { id: 'vclip_5', patternId: 'pat_v3', trackIndex: 6, startBar: 6, lengthBars: 2 },
+    ],
+    master: { ...DEFAULT_MASTER, delayTime: 0.375, delayFeedback: 0.42, reverbMix: 0.26 },
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function createEmptyProject(name = 'Nuova Sessione'): ProjectData {
+  const channels: Channel[] = [
+    makeDrumChannel('ch_kick', 'Cassa', 'kick', '#DE8335', 0.92),
+    makeDrumChannel('ch_snare', 'Rullante', 'snare', '#C95F52', 0.74),
+    makeDrumChannel('ch_hat', 'Hi-Hat', 'hihat', '#46938E', 0.56),
+    makeSynthChannel('ch_bass', 'Basso Dub', '#B8704B', 0.84, SYNTH_PRESETS.dub_sub),
+    makeSynthChannel('ch_synth', 'Rhodes Vinile', '#4A9E6B', 0.6, SYNTH_PRESETS.rhodes_vinile),
   ];
 
   const channelsMap: Pattern['channels'] = {};
@@ -662,8 +1022,8 @@ export function createEmptyProject(name = 'Nuovo Progetto'): ProjectData {
   return {
     id: `proj_${Date.now()}`,
     name,
-    bpm: 120,
-    swing: 0,
+    bpm: 90,
+    swing: 0.16,
     timeSignature: [4, 4],
     rootNote: 0,
     scale: 'minor',
@@ -675,7 +1035,7 @@ export function createEmptyProject(name = 'Nuovo Progetto'): ProjectData {
       {
         id: 'pat_1',
         name: 'Pattern 1',
-        color: '#E8833A',
+        color: '#DE8335',
         lengthSteps: 16,
         channels: channelsMap,
       },
@@ -689,18 +1049,19 @@ export function createEmptyProject(name = 'Nuovo Progetto'): ProjectData {
 }
 
 export const DEMO_PROJECTS: ProjectData[] = [
+  createVinile88(),
   createNotteAMilano(),
   createTrapNotturno(),
   createSynthwave80(),
 ];
 
 export const DRUM_CATALOG: { id: DrumKind; label: string; color: string }[] = [
-  { id: 'kick', label: 'Cassa (Kick)', color: '#E8833A' },
-  { id: 'snare', label: 'Rullante (Snare)', color: '#C96864' },
-  { id: 'clap', label: 'Clap Stereo', color: '#C9A44C' },
-  { id: 'hihat', label: 'Hi-Hat Chiuso', color: '#3BA4A0' },
-  { id: 'openhat', label: 'Hi-Hat Aperto', color: '#6E9BB5' },
-  { id: 'rim', label: 'Rimshot', color: '#9374B8' },
-  { id: 'tom', label: 'Tom Analogico', color: '#C9A44C' },
-  { id: 'crash', label: 'Piatto Crash', color: '#70AD6E' },
+  { id: 'kick', label: 'Cassa (Kick)', color: '#DE8335' },
+  { id: 'snare', label: 'Rullante (Snare)', color: '#C95F52' },
+  { id: 'clap', label: 'Clap Stereo', color: '#CCA045' },
+  { id: 'hihat', label: 'Hi-Hat Chiuso', color: '#46938E' },
+  { id: 'openhat', label: 'Hi-Hat Aperto', color: '#8F8A72' },
+  { id: 'rim', label: 'Rimshot Dub', color: '#9472A8' },
+  { id: 'tom', label: 'Tom Analogico', color: '#B8704B' },
+  { id: 'crash', label: 'Piatto Crash', color: '#4A9E6B' },
 ];

@@ -50,12 +50,12 @@ export const LibrarySidebar: React.FC<LibrarySidebarProps> = ({
   const toggle = (k: string) => setOpenSec((p) => ({ ...p, [k]: !p[k] }));
 
   const fxPresets = [
-    { id: 'distructor', label: 'Warm Saturation', detail: 'Overdrive + Air EQ' },
-    { id: 'overdrive', label: 'Analog Tape', detail: 'Calore armonico' },
-    { id: 'fastdist', label: '808 Crunch', detail: 'Distorsione bassi' },
-    { id: 'softclip', label: 'Punch Compressor', detail: 'Attacco batteria' },
-    { id: 'delay_space', label: 'Stereo Delay', detail: 'Eco 3/8 sincronizzato' },
-    { id: 'reverb_hall', label: 'Space Designer Hall', detail: 'Riverbero sala' },
+    { id: 'tape_warmth', label: 'Calore Nastro', detail: 'Saturazione calda + EQ' },
+    { id: 'dub_echo', label: 'Dub Echo 3/8', detail: 'Delay nastro sincronizzato' },
+    { id: 'vinyl_dust', label: 'Filtro Vinile', detail: 'Taglio alte lo-fi' },
+    { id: 'mpc_punch', label: 'Punch MPC', detail: 'Attacco batteria + basse' },
+    { id: 'spring_space', label: 'Spring Reverb', detail: 'Spazio molla dub' },
+    { id: 'sub_drive', label: 'Sub Saturator', detail: 'Spinta sub-bassi pulita' },
   ].filter((f) => !q || f.label.toLowerCase().includes(q) || f.detail.toLowerCase().includes(q));
 
   const synths = Object.entries(SYNTH_PRESETS)
@@ -72,36 +72,38 @@ export const LibrarySidebar: React.FC<LibrarySidebarProps> = ({
     <button
       type="button"
       onClick={() => toggle(id)}
-      className="w-full flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-[#CFD2DA] hover:bg-[#2C2E34] transition-colors text-left"
+      className="w-full flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-semibold text-[#D6CEC2] hover:bg-[#2A2622] transition-colors text-left"
     >
       {openSec[id] ? (
-        <ChevronDown className="w-3 h-3 text-[#7E8390] shrink-0" />
+        <ChevronDown className="w-3 h-3 text-[#8A8074] shrink-0" />
       ) : (
-        <ChevronRight className="w-3 h-3 text-[#7E8390] shrink-0" />
+        <ChevronRight className="w-3 h-3 text-[#8A8074] shrink-0" />
       )}
-      <span className="text-[#60A5FA] shrink-0">{icon}</span>
+      <span className="text-[#E89A42] shrink-0">{icon}</span>
       <span className="truncate">{title}</span>
     </button>
   );
 
   return (
-    <aside className="w-[216px] shrink-0 bg-[#202125] border-r border-[#141518] flex flex-col min-h-0 select-none">
+    <aside className="w-[216px] shrink-0 bg-[#1C1A17] border-r border-[#11100E] flex flex-col min-h-0 select-none">
       <div className="lp-subheader h-7 px-2.5 flex items-center justify-between shrink-0">
-        <span className="text-[11px] font-semibold text-[#D6D8DE]">Libreria</span>
-        <span className="text-[10px] text-[#858A96]">Patch</span>
+        <span className="font-display text-[11px] font-semibold tracking-tight text-[#E5DDD0]">
+          Libreria
+        </span>
+        <span className="text-[10px] text-[#8E8477]">Patch</span>
       </div>
 
-      {/* Logic Pro Search Bar */}
-      <div className="p-2 border-b border-[#16171B] bg-[#24252A] shrink-0">
-        <div className="flex items-center gap-1.5 px-2 h-6 bg-[#17181C] border border-[#343740] rounded-[5px] focus-within:border-[#3B82F6]">
-          <Search className="w-3 h-3 text-[#7E8390] shrink-0" />
+      {/* Warm Recessed Search Bar */}
+      <div className="p-2 border-b border-[#141210] bg-[#211E1B] shrink-0">
+        <div className="flex items-center gap-1.5 px-2 h-6 bg-[#141210] border border-[#38332D] rounded-[5px] focus-within:border-[#E89A42]">
+          <Search className="w-3 h-3 text-[#847B6F] shrink-0" />
           <input
             type="text"
             aria-label="Cerca suoni e patch"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cerca suoni..."
-            className="w-full bg-transparent text-[11px] text-[#E6E8EE] placeholder:text-[#6B707D] focus:outline-none"
+            className="w-full bg-transparent text-[11px] text-[#EFEAE2] placeholder:text-[#736B60] focus:outline-none"
           />
         </div>
       </div>
@@ -115,13 +117,13 @@ export const LibrarySidebar: React.FC<LibrarySidebarProps> = ({
               {synths.map(([key, preset]) => (
                 <div
                   key={key}
-                  className="flex items-center justify-between px-2 py-1 rounded-[4px] hover:bg-[#2B2E36] group"
+                  className="flex items-center justify-between px-2 py-1 rounded-[4px] hover:bg-[#292622] group"
                 >
                   <button
                     type="button"
                     onClick={() => onApplySynthPreset(preset)}
                     title="Applica patch alla traccia selezionata"
-                    className="text-left text-[#D2D5DD] truncate flex-1"
+                    className="text-left text-[#D7CFC3] truncate flex-1"
                   >
                     {preset.presetName}
                   </button>
@@ -130,7 +132,7 @@ export const LibrarySidebar: React.FC<LibrarySidebarProps> = ({
                     onClick={() => onAddSynthChannel(preset)}
                     aria-label={`Nuova traccia ${preset.presetName}`}
                     title="Crea nuova traccia"
-                    className="text-[#7D828F] hover:text-[#34C759] p-0.5 shrink-0"
+                    className="text-[#847B6F] hover:text-[#4FA872] p-0.5 shrink-0"
                   >
                     <Plus className="w-3 h-3" />
                   </button>
@@ -149,16 +151,16 @@ export const LibrarySidebar: React.FC<LibrarySidebarProps> = ({
                   key={drum.id}
                   type="button"
                   onClick={() => onAddDrumChannel(drum.id, drum.label, drum.color)}
-                  className="w-full flex items-center justify-between px-2 py-1 rounded-[4px] text-[#C8CCD5] hover:bg-[#2B2E36] transition-colors"
+                  className="w-full flex items-center justify-between px-2 py-1 rounded-[4px] text-[#CFC7BB] hover:bg-[#292622] transition-colors"
                 >
                   <span className="flex items-center gap-2 truncate">
                     <span
-                      className="w-2 h-2 rounded-full shrink-0"
+                      className="w-2 h-2 rounded-[2px] shrink-0"
                       style={{ backgroundColor: drum.color }}
                     />
                     <span className="truncate">{drum.label}</span>
                   </span>
-                  <Plus className="w-3 h-3 text-[#7D828F]" />
+                  <Plus className="w-3 h-3 text-[#847B6F]" />
                 </button>
               ))}
             </div>
@@ -166,7 +168,7 @@ export const LibrarySidebar: React.FC<LibrarySidebarProps> = ({
         </div>
 
         <div className="mb-0.5">
-          <Header id="fx" title="Audio FX Presets" icon={<Sliders className="w-3.5 h-3.5" />} />
+          <Header id="fx" title="Catene FX Analogiche" icon={<Sliders className="w-3.5 h-3.5" />} />
           {openSec.fx && (
             <div className="pl-5 pr-2 py-0.5 space-y-0.5">
               {fxPresets.map((fx) => (
@@ -174,10 +176,10 @@ export const LibrarySidebar: React.FC<LibrarySidebarProps> = ({
                   key={fx.id}
                   type="button"
                   onClick={() => onApplyFxPreset(fx.id)}
-                  className="w-full flex flex-col px-2 py-1 rounded-[4px] text-left hover:bg-[#2B2E36] transition-colors"
+                  className="w-full flex flex-col px-2 py-1 rounded-[4px] text-left hover:bg-[#292622] transition-colors"
                 >
-                  <span className="text-[#D2D5DD] truncate">{fx.label}</span>
-                  <span className="text-[9px] text-[#7E8390] truncate">{fx.detail}</span>
+                  <span className="text-[#D7CFC3] truncate">{fx.label}</span>
+                  <span className="text-[9px] text-[#847B6F] truncate">{fx.detail}</span>
                 </button>
               ))}
             </div>
@@ -193,18 +195,18 @@ export const LibrarySidebar: React.FC<LibrarySidebarProps> = ({
                   key={prog.id}
                   type="button"
                   onClick={() => onInsertChordProgression(prog.id)}
-                  className="w-full flex flex-col px-2 py-1 rounded-[4px] text-left hover:bg-[#2B2E36] transition-colors"
+                  className="w-full flex flex-col px-2 py-1 rounded-[4px] text-left hover:bg-[#292622] transition-colors"
                 >
-                  <span className="text-[#D2D5DD] truncate">{prog.name}</span>
-                  <span className="text-[9px] text-[#7E8390]">{prog.mood} · Inserisci</span>
+                  <span className="text-[#D7CFC3] truncate">{prog.name}</span>
+                  <span className="text-[9px] text-[#847B6F]">{prog.mood} · Inserisci</span>
                 </button>
               ))}
             </div>
           )}
         </div>
 
-        <div className="mt-1 pt-1 border-t border-[#17181C]">
-          <Header id="demos" title="Progetti Demo" icon={<Folder className="w-3.5 h-3.5" />} />
+        <div className="mt-1 pt-1 border-t border-[#151311]">
+          <Header id="demos" title="Sessioni Demo" icon={<Folder className="w-3.5 h-3.5" />} />
           {openSec.demos && (
             <div className="pl-5 pr-2 py-0.5 space-y-0.5">
               {demos.map((demo) => (
@@ -214,12 +216,12 @@ export const LibrarySidebar: React.FC<LibrarySidebarProps> = ({
                   onClick={() => onLoadProject(demo)}
                   className={`w-full flex items-center justify-between px-2 py-1 rounded-[4px] text-left transition-colors ${
                     project.id === demo.id
-                      ? 'bg-[#2A72D5] text-white'
-                      : 'text-[#C8CCD5] hover:bg-[#2B2E36]'
+                      ? 'bg-[#C97324] text-[#FFF9F2] font-semibold'
+                      : 'text-[#CFC7BB] hover:bg-[#292622]'
                   }`}
                 >
                   <span className="truncate">{demo.name}</span>
-                  <span className="text-[9px] font-mono tabular-nums opacity-75 shrink-0">
+                  <span className="text-[9px] font-mono tabular-nums opacity-80 shrink-0">
                     {demo.bpm}
                   </span>
                 </button>

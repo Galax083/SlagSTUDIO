@@ -36,13 +36,13 @@ const ROW_H = 18;
 const STEP_W = 54;
 
 /**
- * Logic Pro classic velocity-mapped note colors (teal -> emerald -> lime -> amber -> coral)
+ * SlagStudio warm analog velocity-mapped note colors (teal -> sage -> ochre -> amber -> terracotta)
  */
-function logicVelocityColor(velocity: number): string {
-  if (velocity >= 0.9) return '#E8734A';
-  if (velocity >= 0.78) return '#39C16C';
-  if (velocity >= 0.6) return '#2CA878';
-  return '#3B8FD6';
+function slagVelocityColor(velocity: number): string {
+  if (velocity >= 0.9) return '#D95948';
+  if (velocity >= 0.8) return '#E38538';
+  if (velocity >= 0.68) return '#49A86C';
+  return '#4D9690';
 }
 
 export const PianoRoll: React.FC<PianoRollProps> = ({
@@ -191,15 +191,15 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
   };
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 min-w-0 bg-[#1C1D21]">
-      {/* Logic Pro Piano Roll Toolbar */}
-      <div className="h-7 px-2.5 bg-[#26272C] border-b border-[#16171A] flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
+    <div className="flex flex-col flex-1 min-h-0 min-w-0 bg-[#181614]">
+      {/* Piano Roll Toolbar */}
+      <div className="h-7 px-2.5 bg-[#221F1C] border-b border-[#12110F] flex items-center justify-between gap-2 shrink-0 overflow-x-auto">
         <div className="flex items-center gap-2 shrink-0">
           <select
             aria-label="Traccia Piano Roll"
             value={channel.id}
             onChange={(e) => onSelectChannel(e.target.value)}
-            className="bg-[#1B1C20] border border-[#363942] text-[#E6E8EE] rounded-[4px] px-2 py-0.5 text-[10px] font-semibold"
+            className="bg-[#171513] border border-[#38332D] text-[#EFEAE2] rounded-[4px] px-2 py-0.5 text-[10px] font-semibold"
           >
             {channels.map((ch) => (
               <option key={ch.id} value={ch.id}>
@@ -208,14 +208,14 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             ))}
           </select>
 
-          <div className="flex items-center bg-[#1A1B1F] border border-[#141518] rounded-[4px] p-0.5 gap-0.5">
+          <div className="flex items-center bg-[#161412] border border-[#11100E] rounded-[4px] p-0.5 gap-0.5">
             <button
               type="button"
               onClick={() => setTool('draw')}
               title="Matita MIDI"
               aria-label="Disegna nota"
               className={`p-0.5 rounded-[3px] ${
-                tool === 'draw' ? 'bg-[#3B82F6] text-white' : 'text-[#969AA6] hover:text-white'
+                tool === 'draw' ? 'bg-[#D97E28] text-[#14110D]' : 'text-[#9A9082] hover:text-[#FFF8EE]'
               }`}
             >
               <Pencil className="w-3 h-3" />
@@ -226,7 +226,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
               title="Gomma MIDI"
               aria-label="Cancella nota"
               className={`p-0.5 rounded-[3px] ${
-                tool === 'erase' ? 'bg-[#FF3B30] text-white' : 'text-[#969AA6] hover:text-white'
+                tool === 'erase' ? 'bg-[#D94B43] text-[#FFF8EE]' : 'text-[#9A9082] hover:text-[#FFF8EE]'
               }`}
             >
               <Eraser className="w-3 h-3" />
@@ -239,7 +239,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             aria-label="Accordo automatico"
             value={chordId}
             onChange={(e) => setChordId(e.target.value)}
-            className="bg-[#1B1C20] border border-[#353841] text-[#D8DCE4] rounded-[4px] px-1.5 py-0.5 text-[10px]"
+            className="bg-[#171513] border border-[#38332D] text-[#DDD5C9] rounded-[4px] px-1.5 py-0.5 text-[10px]"
           >
             {CHORD_TEMPLATES.map((tpl) => (
               <option key={tpl.id} value={tpl.id}>
@@ -252,7 +252,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             aria-label="Nota tonica scala"
             value={rootNote}
             onChange={(e) => onScaleChange(Number(e.target.value), scale)}
-            className="bg-[#1B1C20] border border-[#353841] text-[#D8DCE4] rounded-[4px] px-1.5 py-0.5 text-[10px]"
+            className="bg-[#171513] border border-[#38332D] text-[#DDD5C9] rounded-[4px] px-1.5 py-0.5 text-[10px]"
           >
             {NOTE_NAMES.map((name, idx) => (
               <option key={name} value={idx}>
@@ -265,7 +265,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             aria-label="Scala evidenziata"
             value={scale}
             onChange={(e) => onScaleChange(rootNote, e.target.value as ScaleType)}
-            className="bg-[#1B1C20] border border-[#353841] text-[#D8DCE4] rounded-[4px] px-1.5 py-0.5 text-[10px]"
+            className="bg-[#171513] border border-[#38332D] text-[#DDD5C9] rounded-[4px] px-1.5 py-0.5 text-[10px]"
           >
             {Object.entries(SCALE_DEFINITIONS).map(([k, def]) => (
               <option key={k} value={k}>
@@ -278,7 +278,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             aria-label="Griglia Quantize"
             value={snap}
             onChange={(e) => setSnap(Number(e.target.value))}
-            className="bg-[#1B1C20] border border-[#353841] text-[#60A5FA] rounded-[4px] px-1.5 py-0.5 text-[10px] font-mono"
+            className="bg-[#171513] border border-[#38332D] text-[#E89A42] rounded-[4px] px-1.5 py-0.5 text-[10px] font-mono"
           >
             <option value={0.25}>1/64</option>
             <option value={0.5}>1/32</option>
@@ -292,7 +292,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             onClick={() => onQuantizeNotes(snap)}
             title="Quantizza (Q)"
             aria-label="Quantizza"
-            className="px-1.5 py-0.5 rounded-[4px] bg-[#2D3038] border border-[#16171A] text-[#D8DCE4] hover:bg-[#3B82F6] hover:text-white flex items-center gap-1"
+            className="px-1.5 py-0.5 rounded-[4px] bg-[#2B2723] border border-[#141210] text-[#DDD5C9] hover:bg-[#D97E28] hover:text-[#14110D] flex items-center gap-1"
           >
             <Wand2 className="w-3 h-3" />
             <span className="hidden md:inline">Q</span>
@@ -303,7 +303,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             onClick={onClearNotes}
             title="Svuota note"
             aria-label="Svuota note"
-            className="p-1 rounded-[4px] bg-[#2D3038] border border-[#16171A] text-[#C98888] hover:text-[#FF5E57]"
+            className="p-1 rounded-[4px] bg-[#2B2723] border border-[#141210] text-[#C98A82] hover:text-[#F26B63]"
           >
             <Trash2 className="w-3 h-3" />
           </button>
@@ -317,8 +317,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
           style={{ width: Math.max(60 + totalSteps * STEP_W, 920) }}
         >
           {/* Step Ruler */}
-          <div className="flex sticky top-0 z-30 h-5 bg-[#222327] border-b border-[#141518]">
-            <div className="w-[60px] shrink-0 sticky left-0 z-40 bg-[#26282D] border-r border-[#141518] flex items-center justify-center text-[9px] font-mono text-[#8E939E]">
+          <div className="flex sticky top-0 z-30 h-5 bg-[#1F1D1A] border-b border-[#11100E]">
+            <div className="w-[60px] shrink-0 sticky left-0 z-40 bg-[#23201C] border-r border-[#11100E] flex items-center justify-center text-[9px] font-mono text-[#968D80]">
               {notes.length} note
             </div>
             <div className="flex relative">
@@ -330,11 +330,11 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     key={s}
                     className={`border-r flex items-center pl-1 text-[9px] font-mono tabular-nums ${
                       isBar
-                        ? 'border-[#393C45] text-[#ECEEF2] font-semibold'
+                        ? 'border-[#3D3730] text-[#F4ECE0] font-semibold'
                         : isBeat
-                        ? 'border-[#2D3038] text-[#9296A1]'
-                        : 'border-[#23252A] text-transparent'
-                    } ${currentStep === s && isPlaying ? 'bg-[#3B82F6]/30' : ''}`}
+                        ? 'border-[#2E2A25] text-[#9A9082]'
+                        : 'border-[#23201C] text-transparent'
+                    } ${currentStep === s && isPlaying ? 'bg-[#E89A42]/30' : ''}`}
                     style={{ width: STEP_W }}
                   >
                     {isBeat ? `${Math.floor(s / 16) + 1}.${Math.floor((s % 16) / 4) + 1}` : ''}
@@ -344,9 +344,9 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
             </div>
           </div>
 
-          {/* Piano Keys + Charcoal Note Grid */}
+          {/* Piano Keys + Warm Charcoal Note Grid */}
           <div className="flex relative">
-            <div className="w-[60px] shrink-0 sticky left-0 z-20 border-r border-[#141518]">
+            <div className="w-[60px] shrink-0 sticky left-0 z-20 border-r border-[#11100E]">
               {pitches.map((pitch) => {
                 const black = isBlackKey(pitch);
                 const isC = pitch % 12 === 0;
@@ -355,10 +355,10 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                     key={pitch}
                     type="button"
                     onMouseDown={() => onPreviewNote(channel, pitch, 0.85)}
-                    className={`w-full flex items-center justify-end pr-1.5 border-b border-[#1D1E22] text-[9px] font-mono transition-colors ${
+                    className={`w-full flex items-center justify-end pr-1.5 border-b border-[#1A1815] text-[9px] font-mono transition-colors ${
                       black
-                        ? 'bg-[#222328] text-[#8E939E] hover:bg-[#363942]'
-                        : 'bg-[#E6E8EC] text-[#222428] hover:bg-[#BFD8FA]'
+                        ? 'bg-[#201E1B] text-[#968D80] hover:bg-[#342F29]'
+                        : 'bg-[#E7E0D4] text-[#221E1A] hover:bg-[#F5D6B0]'
                     } ${isC ? 'font-bold' : ''}`}
                     style={{ height: ROW_H }}
                   >
@@ -381,15 +381,15 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 return (
                   <div
                     key={pitch}
-                    className="flex border-b border-[#23252A]"
+                    className="flex border-b border-[#221F1B]"
                     style={{ height: ROW_H }}
                   >
                     {Array.from({ length: totalSteps }, (_, s) => {
                       const isBeat = s % 4 === 0;
-                      let bg = '#1E1F23';
-                      if (black) bg = '#18191C';
-                      else if (inScale) bg = '#24262B';
-                      else bg = '#1B1C20';
+                      let bg = '#1B1916';
+                      if (black) bg = '#151412';
+                      else if (inScale) bg = '#23201C';
+                      else bg = '#191714';
 
                       return (
                         <button
@@ -398,8 +398,8 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                           onClick={() => handleCellClick(pitch, s)}
                           aria-label={`${midiToNoteName(pitch)} step ${s + 1}`}
                           className={`h-full border-r ${
-                            isBeat ? 'border-[#2F323A]' : 'border-[#23252A]'
-                          } hover:bg-[#2F333C]`}
+                            isBeat ? 'border-[#302B26]' : 'border-[#221F1B]'
+                          } hover:bg-[#2F2B25]`}
                           style={{ width: STEP_W, backgroundColor: bg }}
                         />
                       );
@@ -408,12 +408,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 );
               })}
 
-              {/* Logic Pro Velocity-Colored Rounded MIDI Notes */}
+              {/* Warm Analog Velocity-Colored MIDI Notes */}
               {notes.map((note) => {
                 const rowIdx = MAX_PITCH - note.pitch;
                 if (rowIdx < 0 || rowIdx >= pitches.length) return null;
                 const isSelected = note.id === selectedNoteId;
-                const noteColor = logicVelocityColor(note.velocity);
+                const noteColor = slagVelocityColor(note.velocity);
                 return (
                   <div
                     key={note.id}
@@ -429,7 +429,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                       note.velocity * 100
                     )}%`}
                     className={`absolute flex items-center justify-between rounded-[3px] border cursor-move select-none overflow-hidden ${
-                      isSelected ? 'border-white ring-1 ring-white/50 z-10' : 'border-black/45'
+                      isSelected ? 'border-[#FFF8EE] ring-1 ring-[#FFF8EE]/50 z-10' : 'border-black/45'
                     }`}
                     style={{
                       left: note.startStep * STEP_W + 1,
@@ -439,7 +439,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                       backgroundColor: noteColor,
                     }}
                   >
-                    <span className="pl-1.5 text-[9px] font-mono font-semibold text-[#0F1412] truncate pointer-events-none">
+                    <span className="pl-1.5 text-[9px] font-mono font-semibold text-[#14110D] truncate pointer-events-none">
                       {midiToNoteName(note.pitch)}
                     </span>
                     <div
@@ -450,12 +450,12 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 );
               })}
 
-              {/* White Playhead */}
+              {/* Warm Ivory Playhead */}
               <div
                 className="pointer-events-none absolute top-0 bottom-0 w-[1.5px] z-20"
                 style={{
                   left: Math.min(totalSteps - 1, currentStep) * STEP_W,
-                  backgroundColor: isPlaying ? '#FFFFFF' : '#94A3B8',
+                  backgroundColor: isPlaying ? '#F7EFE2' : '#B7A895',
                   opacity: isPlaying ? 0.95 : 0.45,
                 }}
               />
@@ -464,17 +464,17 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
         </div>
       </div>
 
-      {/* Logic Pro Velocity Automation Lane */}
-      <div className="h-[54px] shrink-0 bg-[#18191D] border-t border-[#121316] flex overflow-x-auto">
-        <div className="w-[60px] shrink-0 sticky left-0 z-10 bg-[#232429] border-r border-[#141518] flex flex-col justify-between p-1.5 text-[9px] text-[#9EA3AE]">
-          <span className="font-semibold text-[#D6D8DE]">Velocity</span>
-          <span className="text-[#6B707C]">MIDI</span>
+      {/* Velocity Automation Lane */}
+      <div className="h-[54px] shrink-0 bg-[#151412] border-t border-[#100E0C] flex overflow-x-auto">
+        <div className="w-[60px] shrink-0 sticky left-0 z-10 bg-[#201E1B] border-r border-[#11100E] flex flex-col justify-between p-1.5 text-[9px] text-[#9A9082]">
+          <span className="font-semibold text-[#E5DDD0]">Velocity</span>
+          <span className="text-[#756C60]">MIDI</span>
         </div>
         <div
           className="relative flex-1 shrink-0 min-w-full"
           style={{ width: totalSteps * STEP_W }}
         >
-          <div className="absolute inset-x-0 top-1/2 border-t border-[#26282F]" />
+          <div className="absolute inset-x-0 top-1/2 border-t border-[#26231F]" />
           {notes.map((note) => (
             <div
               key={`vel_${note.id}`}
@@ -492,7 +492,7 @@ export const PianoRoll: React.FC<PianoRollProps> = ({
                 style={{
                   height: `${Math.max(14, Math.round(note.velocity * 90))}%`,
                   backgroundColor:
-                    note.id === selectedNoteId ? '#FFFFFF' : logicVelocityColor(note.velocity),
+                    note.id === selectedNoteId ? '#FFF8EE' : slagVelocityColor(note.velocity),
                 }}
               />
             </div>

@@ -21,7 +21,7 @@ export const Knob: React.FC<KnobProps> = ({
   step = 0.01,
   defaultValue,
   size = 34,
-  color = '#72E07E',
+  color = '#E89A42',
   formatValue,
   onChange,
 }) => {
@@ -103,14 +103,14 @@ export const Knob: React.FC<KnobProps> = ({
             onChange(Math.max(min, Math.min(max, clamped - delta)));
           }
         }}
-        className="relative cursor-ns-resize rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#3B82F6]"
+        className="relative cursor-ns-resize rounded-full focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#E89A42]"
         style={{ width: size, height: size }}
       >
         <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
           <path
             d={`M ${arcStart.x} ${arcStart.y} A ${r} ${r} 0 ${largeBg} 1 ${arcEnd.x} ${arcEnd.y}`}
             fill="none"
-            stroke="#1C2227"
+            stroke="#141210"
             strokeWidth="3"
             strokeLinecap="round"
           />
@@ -127,8 +127,8 @@ export const Knob: React.FC<KnobProps> = ({
             cx={cx}
             cy={cy}
             r={r - 3.5}
-            fill="#2B333A"
-            stroke="#56626C"
+            fill="#2B2723"
+            stroke="#595148"
             strokeWidth="1"
           />
           <line
@@ -136,16 +136,16 @@ export const Knob: React.FC<KnobProps> = ({
             y1={cy}
             x2={cx + (r - 5) * Math.cos(((angle - 90) * Math.PI) / 180)}
             y2={cy + (r - 5) * Math.sin(((angle - 90) * Math.PI) / 180)}
-            stroke="#E8EEF2"
-            strokeWidth="1.5"
+            stroke="#F4ECE0"
+            strokeWidth="1.6"
             strokeLinecap="round"
           />
         </svg>
       </div>
-      <span className="text-[10px] leading-tight text-[#A5B1BA] whitespace-nowrap truncate max-w-[60px]">
+      <span className="text-[10px] leading-tight text-[#B5AC9F] whitespace-nowrap truncate max-w-[60px]">
         {label}
       </span>
-      <span className="text-[9px] font-mono tabular-nums text-[#7C8994] leading-none">
+      <span className="text-[9px] font-mono tabular-nums text-[#847B6F] leading-none">
         {displayVal}
       </span>
     </div>

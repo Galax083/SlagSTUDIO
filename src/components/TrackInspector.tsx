@@ -59,19 +59,19 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
       onClick: onOpenMixer,
     },
     {
-      label: 'Overdrive',
+      label: 'Tape Drive',
       active: channel.fx.drive > 0.01,
       onClick: () =>
         onUpdateChannelFx(channel.id, { drive: channel.fx.drive > 0.01 ? 0 : 0.3 }),
     },
     {
-      label: 'Stereo Delay',
+      label: 'Dub Echo',
       active: channel.fx.delaySend > 0.02,
       onClick: () =>
         onUpdateChannelFx(channel.id, { delaySend: channel.fx.delaySend > 0.02 ? 0 : 0.35 }),
     },
     {
-      label: 'Space Designer',
+      label: 'Spring Space',
       active: channel.fx.reverbSend > 0.05,
       onClick: () =>
         onUpdateChannelFx(channel.id, { reverbSend: channel.fx.reverbSend > 0.05 ? 0 : 0.38 }),
@@ -79,21 +79,22 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
   ];
 
   return (
-    <aside className="w-[186px] shrink-0 bg-[#222327] border-r border-[#141518] flex flex-col min-h-0 select-none overflow-y-auto">
+    <aside className="w-[186px] shrink-0 bg-[#1E1C19] border-r border-[#11100E] flex flex-col min-h-0 select-none overflow-y-auto">
       {/* Inspector Header */}
       <div className="lp-subheader h-7 px-2.5 flex items-center justify-between shrink-0">
-        <span className="text-[11px] font-semibold text-[#D6D8DE]">Inspector</span>
-        <span
-          className="w-2 h-2 rounded-full"
-          style={{ backgroundColor: channel.color }}
-        />
+        <span className="font-display text-[11px] font-semibold tracking-tight text-[#E5DDD0]">
+          Inspector
+        </span>
+        <span className="text-[9px] font-mono uppercase tracking-wider text-[#8C8275]">
+          Strip
+        </span>
       </div>
 
       {/* Track Summary */}
-      <div className="px-2.5 py-2 border-b border-[#17181B] bg-[#26282D]">
+      <div className="px-2.5 py-2 border-b border-[#141210] bg-[#23201C]">
         <div className="flex items-center gap-1.5">
           <span
-            className="w-5 h-5 rounded-[4px] flex items-center justify-center text-white shrink-0"
+            className="w-5 h-5 rounded-[4px] flex items-center justify-center text-[#161310] shrink-0"
             style={{ backgroundColor: channel.color }}
           >
             {channel.type === 'drum' ? (
@@ -102,40 +103,40 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
               <Music className="w-3 h-3" />
             )}
           </span>
-          <span className="text-[11px] font-semibold text-[#ECEEF2] truncate">
+          <span className="text-[11px] font-semibold text-[#F4ECE0] truncate">
             {channel.name}
           </span>
         </div>
-        <div className="text-[10px] text-[#8E939E] mt-1">
-          {channel.type === 'drum' ? 'Drum Machine Designer' : channel.synth.presetName}
+        <div className="text-[10px] text-[#968D80] mt-1 truncate">
+          {channel.type === 'drum' ? 'Drum Machine' : channel.synth.presetName}
         </div>
       </div>
 
-      {/* Logic Pro Channel Strip */}
+      {/* Analog Channel Strip */}
       <div className="flex-1 flex flex-col px-2.5 py-2 gap-2">
-        {/* Iconic Logic EQ Thumbnail */}
+        {/* Warm Phosphor EQ Thumbnail */}
         <button
           type="button"
           onClick={onOpenMixer}
           title="Apri EQ nel Mixer"
-          className="w-full h-11 rounded-[4px] bg-[#131820] border border-[#303846] overflow-hidden hover:border-[#3B82F6] transition-colors"
+          className="w-full h-11 rounded-[4px] bg-[#12100E] border border-[#352F28] overflow-hidden hover:border-[#E89A42] transition-colors"
         >
           <svg viewBox="0 0 120 48" className="w-full h-full">
-            <line x1="0" y1="24" x2="120" y2="24" stroke="#253042" strokeWidth="1" />
-            <path d={`${eqPath} L 120 48 L 0 48 Z`} fill="rgba(59, 130, 246, 0.22)" />
-            <path d={eqPath} fill="none" stroke="#60A5FA" strokeWidth="1.8" />
+            <line x1="0" y1="24" x2="120" y2="24" stroke="#2D2720" strokeWidth="1" />
+            <path d={`${eqPath} L 120 48 L 0 48 Z`} fill="rgba(232, 154, 66, 0.22)" />
+            <path d={eqPath} fill="none" stroke="#E89A42" strokeWidth="1.8" />
           </svg>
         </button>
 
-        {/* Instrument Slot */}
+        {/* Instrument Module */}
         <div className="space-y-1">
-          <div className="text-[9px] font-semibold text-[#8A8F9A] tracking-wide">
+          <div className="text-[9px] font-semibold text-[#91877A] tracking-wide">
             Strumento
           </div>
           <button
             type="button"
             onClick={onOpenSynth}
-            className="lp-inst-slot w-full h-6 px-2 rounded-full flex items-center justify-between text-[10px] font-semibold text-white"
+            className="lp-inst-slot w-full h-6 px-2 rounded-[4px] flex items-center justify-between text-[10px] font-semibold text-[#F6FFF8]"
           >
             <span className="truncate">
               {channel.type === 'drum' ? 'Drum Synth' : 'SlagSynth'}
@@ -144,17 +145,17 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
           </button>
         </div>
 
-        {/* Audio FX Slots */}
+        {/* Audio FX Insert Rack */}
         <div className="space-y-1">
           <div className="flex items-center justify-between">
-            <span className="text-[9px] font-semibold text-[#8A8F9A] tracking-wide">
-              Audio FX
+            <span className="text-[9px] font-semibold text-[#91877A] tracking-wide">
+              Insert FX
             </span>
             <button
               type="button"
               onClick={onOpenMixer}
               aria-label="Apri Mixer FX"
-              className="text-[#7E8594] hover:text-white"
+              className="text-[#8A8074] hover:text-[#FFF8EE]"
             >
               <Sliders className="w-3 h-3" />
             </button>
@@ -165,18 +166,16 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
                 key={slot.label}
                 type="button"
                 onClick={slot.onClick}
-                className={`w-full h-5 px-2 rounded-full text-left text-[10px] font-medium flex items-center justify-between transition-colors ${
+                className={`w-full h-5 px-2 rounded-[4px] text-left text-[10px] font-medium flex items-center justify-between transition-colors ${
                   slot.active
-                    ? 'lp-fx-slot text-white'
-                    : 'bg-[#2C2E34] border border-[#191B1F] text-[#8E939E] hover:text-[#D4D7DF]'
+                    ? 'lp-fx-slot text-[#FFF8EE]'
+                    : 'bg-[#282521] border border-[#161412] text-[#968D80] hover:text-[#E5DDD0]'
                 }`}
               >
                 <span className="truncate">{slot.label}</span>
-                <span
-                  className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                    slot.active ? 'bg-[#93C5FD]' : 'bg-[#484C56]'
-                  }`}
-                />
+                <span className="text-[8px] font-mono uppercase opacity-75 shrink-0">
+                  {slot.active ? 'ON' : '—'}
+                </span>
               </button>
             ))}
           </div>
@@ -184,31 +183,31 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
 
         {/* Sends */}
         <div className="space-y-1 pt-0.5">
-          <div className="text-[9px] font-semibold text-[#8A8F9A] tracking-wide">
-            Sends
+          <div className="text-[9px] font-semibold text-[#91877A] tracking-wide">
+            Mandate Aux
           </div>
-          <div className="flex items-center justify-around bg-[#1C1D21] border border-[#141518] rounded-[4px] py-1.5">
+          <div className="flex items-center justify-around bg-[#181614] border border-[#11100E] rounded-[4px] py-1.5">
             <Knob
-              label="Bus 1"
+              label="Echo"
               size={26}
               min={0}
               max={1}
               step={0.02}
               defaultValue={0}
               value={channel.fx.delaySend}
-              color="#34C759"
+              color="#4FA872"
               formatValue={(v) => `${Math.round(v * 100)}%`}
               onChange={(delaySend) => onUpdateChannelFx(channel.id, { delaySend })}
             />
             <Knob
-              label="Bus 2"
+              label="Space"
               size={26}
               min={0}
               max={1}
               step={0.02}
               defaultValue={0.08}
               value={channel.fx.reverbSend}
-              color="#3B82F6"
+              color="#E89A42"
               formatValue={(v) => `${Math.round(v * 100)}%`}
               onChange={(reverbSend) => onUpdateChannelFx(channel.id, { reverbSend })}
             />
@@ -216,7 +215,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
         </div>
 
         {/* Pan + Fader + Stereo Level Meter */}
-        <div className="flex-1 flex flex-col items-center justify-between bg-[#1C1D21] border border-[#141518] rounded-[4px] p-2 gap-2 min-h-[180px]">
+        <div className="flex-1 flex flex-col items-center justify-between bg-[#181614] border border-[#11100E] rounded-[4px] p-2 gap-2 min-h-[180px]">
           <Knob
             label="Pan"
             size={30}
@@ -225,7 +224,7 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
             step={0.02}
             defaultValue={0}
             value={channel.pan}
-            color="#34C759"
+            color="#4FA872"
             formatValue={(v) => (v === 0 ? 'C' : v < 0 ? `L${Math.round(-v * 64)}` : `R${Math.round(v * 64)}`)}
             onChange={(pan) => onUpdateChannel(channel.id, { pan })}
           />
@@ -244,25 +243,25 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
               />
             </div>
 
-            <div className="flex gap-[2px] h-24 w-3.5 bg-[#121316] border border-[#2C2F36] p-[1px] rounded-[2px] shrink-0">
-              <div className="flex-1 h-full flex items-end overflow-hidden bg-[#191B20]">
+            <div className="flex gap-[2px] h-24 w-3.5 bg-[#100E0C] border border-[#2F2B26] p-[1px] rounded-[2px] shrink-0">
+              <div className="flex-1 h-full flex items-end overflow-hidden bg-[#181614]">
                 <div
                   ref={meterLRef}
-                  className="w-full bg-gradient-to-t from-[#34C759] via-[#E5B526] to-[#FF3B30] transition-all duration-75"
+                  className="w-full bg-gradient-to-t from-[#3E9B65] via-[#DCA832] to-[#D94B43] transition-all duration-75"
                   style={{ height: '0%' }}
                 />
               </div>
-              <div className="flex-1 h-full flex items-end overflow-hidden bg-[#191B20]">
+              <div className="flex-1 h-full flex items-end overflow-hidden bg-[#181614]">
                 <div
                   ref={meterRRef}
-                  className="w-full bg-gradient-to-t from-[#34C759] via-[#E5B526] to-[#FF3B30] transition-all duration-75"
+                  className="w-full bg-gradient-to-t from-[#3E9B65] via-[#DCA832] to-[#D94B43] transition-all duration-75"
                   style={{ height: '0%' }}
                 />
               </div>
             </div>
           </div>
 
-          <div className="text-[10px] font-mono tabular-nums text-[#B4BAC6] bg-[#14161A] px-2 py-0.5 rounded-[2px] border border-[#2A2D34] w-full text-center">
+          <div className="text-[10px] font-mono tabular-nums text-[#D4C8B4] bg-[#12100E] px-2 py-0.5 rounded-[2px] border border-[#2D2822] w-full text-center">
             {gainToDbString(channel.volume)}
           </div>
 
@@ -272,8 +271,8 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
               onClick={() => onToggleMute(channel.id)}
               className={`flex-1 py-0.5 text-[10px] font-bold rounded-[3px] border transition-colors ${
                 channel.muted
-                  ? 'bg-[#3B82F6] border-[#60A5FA] text-white'
-                  : 'bg-[#2B2D33] border-[#15161A] text-[#9EA3AE] hover:text-white'
+                  ? 'bg-[#C85A32] border-[#EB7A50] text-[#FFF8EE]'
+                  : 'bg-[#282521] border-[#141210] text-[#9A9082] hover:text-[#FFF8EE]'
               }`}
             >
               M
@@ -283,8 +282,8 @@ export const TrackInspector: React.FC<TrackInspectorProps> = ({
               onClick={() => onToggleSolo(channel.id)}
               className={`flex-1 py-0.5 text-[10px] font-bold rounded-[3px] border transition-colors ${
                 channel.solo
-                  ? 'bg-[#E5B526] border-[#FDE047] text-[#17181B]'
-                  : 'bg-[#2B2D33] border-[#15161A] text-[#9EA3AE] hover:text-white'
+                  ? 'bg-[#DCA832] border-[#F4CA64] text-[#171410]'
+                  : 'bg-[#282521] border-[#141210] text-[#9A9082] hover:text-[#FFF8EE]'
               }`}
             >
               S

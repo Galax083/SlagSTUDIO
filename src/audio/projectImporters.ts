@@ -784,46 +784,50 @@ interface FlRawPlaylistItem {
   trackIndex: number;
 }
 
-export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): ImportResult {
-  const bytes = new Uint8Array(buffer);
-  const view = new DataView(buffer);
+interface FlScanResult {
+  title: string;
+  flVersion: string;
+  bpm: number;
+  foundBpmEvent: boolean;
+  skippedAudioClips: number;
+  channelCustomName: Map<number, string>;
+  channelSampleName: Map<number, string>;
+  channelPluginName: Map<number, string>;
+  channelTypes: Map<number, number>;
+  seenChannels: Set<number>;
+  patternNames: Map<number, string>;
+  patternNotesMap: Map<number, Map<number, FlRawNote[]>>;
+  rawPlaylistItems: FlRawPlaylistItem[];
+  ev172Count: number;
+  totalEvents: number;
+  exactEof: boolean;
+  vlqError: boolean;
+}
 
-  if (bytes.length < 22) {
-    throw new Error('File .flp non valido o incompleto.');
-  }
-  const hd = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
-  if (hd !== 'FLhd') {
-    throw new Error(
-      'Intestazione FL Studio (FLhd) non trovata. Verifica che sia un vero file .flp.'
-    );
-  }
-
-  const hdLen = view.getUint32(4, true);
-  const ppq = Math.max(24, view.getUint16(12, true) || 96);
-
-  let offset = 8 + hdLen;
-  if (offset + 8 > bytes.length) {
-    throw new Error('Blocco dati FLdt mancante nel file .flp.');
-  }
-  const dt = String.fromCharCode(
-    bytes[offset],
-    bytes[offset + 1],
-    bytes[offset + 2],
-    bytes[offset + 3]
-  );
-  if (dt !== 'FLdt') {
-    throw new Error('Intestazione FLdt non trovata nel file .flp.');
-  }
-  const dtLen = view.getUint32(offset + 4, true);
-  offset += 8;
-  const end = dtLen > 0 ? Math.min(bytes.length, offset + dtLen) : bytes.length;
-
-  let title = fileName.replace(/\.flp$/i, '');
+function scanFlpStream(
+  bytes: Uint8Array,
+  view: DataView,
+  startOffset: number,
+  end: number,
+  ppq: number,
+  fallbackTitle: string,
+  event172Size: 1 | 4
+): FlScanResult {
+  let offset = startOffset;
+  let title = fallbackTitle;
+  let flVersion = '';
   let bpm = 128;
+  let foundBpmEvent = false;
   let currentChannelIdx = 0;
   let currentPatternIdx = 1;
+  let hasSeenChannel = false;
+  let hasSeenPattern = false;
+  let pastChannelSection = false;
+  let skippedAudioClips = 0;
+  let ev172Count = 0;
+  let totalEvents = 0;
+  let vlqError = false;
 
-  // Channel metadata maps
   const channelCustomName = new Map<number, string>();
   const channelSampleName = new Map<number, string>();
   const channelPluginName = new Map<number, string>();
@@ -850,15 +854,31 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
 
   while (offset < end) {
     const eventId = bytes[offset++];
+    totalEvents++;
+
+    // FL Studio 24/25/26 changed Event 172 (0xAC) payload from 4 bytes to 1 byte.
+    if (eventId === 172) {
+      ev172Count++;
+      if (offset + event172Size > end) {
+        vlqError = true;
+        break;
+      }
+      offset += event172Size;
+      continue;
+    }
+
     if (eventId < 64) {
       // 1-byte event
-      if (offset + 1 > end) break;
+      if (offset + 1 > end) {
+        vlqError = true;
+        break;
+      }
       const val = bytes[offset++];
-      if (eventId === 21) {
-        // FLP_ChanType (5 = Automation clip)
+      if (eventId === 21 && !pastChannelSection && hasSeenChannel) {
+        // FLP_ChanType (4 = Audio clip, 5 = Automation clip)
         channelTypes.set(currentChannelIdx, val);
-      } else if (eventId === 1 && val < 64) {
-        // FLP_Byte_NoteOn (legacy step sequencer bit)
+      } else if (eventId === 1 && val < 64 && hasSeenPattern && hasSeenChannel && !pastChannelSection) {
+        // FLP_Byte_NoteOn (legacy step sequencer bit; ignored in project header)
         const list = ensureNoteList(currentPatternIdx, currentChannelIdx);
         seenChannels.add(currentChannelIdx);
         list.push({
@@ -871,24 +891,35 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
       }
     } else if (eventId < 128) {
       // 2-byte event
-      if (offset + 2 > end) break;
+      if (offset + 2 > end) {
+        vlqError = true;
+        break;
+      }
       const val = view.getUint16(offset, true);
       offset += 2;
       if (eventId === 64) {
+        pastChannelSection = false;
+        hasSeenChannel = true;
         currentChannelIdx = val;
         seenChannels.add(val);
       } else if (eventId === 65) {
+        hasSeenPattern = true;
         currentPatternIdx = Math.max(1, val);
       } else if (eventId === 66 && val >= 40 && val <= 260) {
         bpm = val;
+        foundBpmEvent = true;
       }
     } else if (eventId < 192) {
       // 4-byte event
-      if (offset + 4 > end) break;
+      if (offset + 4 > end) {
+        vlqError = true;
+        break;
+      }
       const val = view.getUint32(offset, true);
       offset += 4;
       if (eventId === 156 && val >= 40_000 && val <= 260_000) {
         bpm = Math.round(val / 1000);
+        foundBpmEvent = true;
       }
     } else {
       // Variable-length data event (7-bit LEB128 / VLQ)
@@ -905,13 +936,29 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
           break;
         }
       }
-      if (!validVlq || len < 0 || offset + len > end) break;
+      if (!validVlq || len < 0 || offset + len > end) {
+        vlqError = true;
+        break;
+      }
+
+      // Detect entering Playlist or Mixer Insert section so Mixer FX (e.g. Edison / Limiter)
+      // Ev201/Ev203 never overwrite the last Channel Rack channel's plugin/custom name.
+      if (
+        eventId === 233 ||
+        eventId === 238 ||
+        eventId === 204 ||
+        eventId === 235 ||
+        eventId === 236
+      ) {
+        pastChannelSection = true;
+      }
 
       // Fast-skip giant binary plugin state blobs (> 1MB) that don't hold notes/names
       const interestingDataEvent =
         eventId === 193 ||
         eventId === 194 ||
         eventId === 196 ||
+        eventId === 199 ||
         eventId === 201 ||
         eventId === 203 ||
         eventId === 224 ||
@@ -928,30 +975,38 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
       if (eventId === 194) {
         const decoded = decodeFlString(payload);
         if (decoded) title = decoded;
+      } else if (eventId === 199) {
+        // FLP_Text_Version (ASCII version string e.g. "21.2.3.4004" or "26.1.7.5654")
+        let ver = '';
+        for (let i = 0; i < payload.length; i++) {
+          if (payload[i] === 0) break;
+          if (payload[i] >= 32 && payload[i] <= 126) ver += String.fromCharCode(payload[i]);
+        }
+        if (ver) flVersion = ver.trim();
       } else if (eventId === 193) {
         const decoded = decodeFlString(payload);
         if (decoded) patternNames.set(currentPatternIdx, decoded);
-      } else if (eventId === 203) {
+      } else if (eventId === 203 && !pastChannelSection && hasSeenChannel) {
         const decoded = decodeFlString(payload);
         if (decoded) {
           channelCustomName.set(currentChannelIdx, decoded);
           seenChannels.add(currentChannelIdx);
         }
-      } else if (eventId === 196) {
+      } else if (eventId === 196 && !pastChannelSection && hasSeenChannel) {
         // FLP_Text_SampleFileName — critical for FL Sampler drum channels!
         const decoded = cleanSampleFileName(decodeFlString(payload));
         if (decoded) {
           channelSampleName.set(currentChannelIdx, decoded);
           seenChannels.add(currentChannelIdx);
         }
-      } else if (eventId === 201) {
+      } else if (eventId === 201 && !pastChannelSection && hasSeenChannel) {
         const decoded = decodeFlString(payload);
         if (decoded && !/^(fruity\s*wrapper|sampler)$/i.test(decoded)) {
           channelPluginName.set(currentChannelIdx, decoded);
         }
         seenChannels.add(currentChannelIdx);
       } else if (eventId === 224 && payload.length >= 20) {
-        // FL_PatternNotes: 24-byte records (FL 11–24) or 20-byte records (older FL)
+        // FL_PatternNotes: 24-byte records (FL 11–26) or 20-byte records (older FL)
         const stride = payload.length % 24 === 0 ? 24 : payload.length % 20 === 0 ? 20 : 24;
         const pView = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
         for (let pos = 0; pos + stride <= payload.length; pos += stride) {
@@ -979,9 +1034,36 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
           }
         }
       } else if (eventId === 233 && payload.length >= 28) {
-        // FL_PlaylistItems: 32-byte records (FL 20+) or 28-byte (FL 11–12)
-        const stride = payload.length % 32 === 0 ? 32 : payload.length % 28 === 0 ? 28 : 32;
+        // FL_PlaylistItems:
+        // FL 20.9 / 21 / 24 / 25 / 26 use 60-byte (or 56-byte) item records;
+        // FL 20.0–20.8 uses 32-byte records; FL 11–12 uses 28-byte records.
+        const verParts = flVersion.split('.').map((n) => Number(n));
+        const isModernFl21 =
+          (verParts[0] ?? 0) >= 21 || ((verParts[0] ?? 0) === 20 && (verParts[1] ?? 0) >= 9);
+        const candidateStrides = isModernFl21
+          ? [60, 56, 36, 32, 28]
+          : [32, 60, 56, 36, 28];
+
+        let stride = candidateStrides.find((s) => payload.length % s === 0) ?? (isModernFl21 ? 60 : 32);
         const pView = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
+
+        // Verify stride sanity: check if first record has a plausible patternBase (20480 or <= 4096)
+        if (payload.length >= stride * 2) {
+          const secondPatternBase = pView.getUint16(stride + 4, true);
+          const secondTickLen = pView.getUint32(stride + 8, true);
+          if (secondPatternBase !== 20480 && secondTickLen > ppq * 4 * 512) {
+            for (const alt of candidateStrides) {
+              if (payload.length % alt === 0 && payload.length >= alt * 2) {
+                const altBase = pView.getUint16(alt + 4, true);
+                if (altBase === 20480 || altBase === 2048) {
+                  stride = alt;
+                  break;
+                }
+              }
+            }
+          }
+        }
+
         for (let pos = 0; pos + stride <= payload.length; pos += stride) {
           const tickPos = pView.getUint32(pos, true);
           const patternBase = pView.getUint16(pos + 4, true);
@@ -992,14 +1074,12 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
           if (patternBase > 0 && itemIdx > patternBase) {
             const patId = itemIdx - patternBase;
             const startBar = Math.max(0, Math.round(tickPos / (ppq * 4)));
-            const lengthBars = Math.max(1, Math.min(16, Math.round(tickLen / (ppq * 4)) || 1));
+            const lengthBars = Math.max(1, Math.min(32, Math.round(tickLen / (ppq * 4)) || 1));
             const trackIdx =
-              rawTrack <= 500 && rawTrack >= 400
+              rawTrack <= 500 && rawTrack >= 1
                 ? Math.max(0, 500 - rawTrack)
-                : rawTrack <= 200 && rawTrack >= 100
-                ? Math.max(0, 199 - rawTrack)
-                : rawTrack % 8;
-            if (startBar < 64 && patId >= 1 && patId <= 999) {
+                : rawTrack % 16;
+            if (startBar < 128 && patId >= 1 && patId <= 999) {
               rawPlaylistItems.push({
                 patternIdx: patId,
                 startBar,
@@ -1007,11 +1087,131 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
                 trackIndex: trackIdx,
               });
             }
+          } else if (patternBase > 0 && itemIdx < patternBase && tickLen > 0) {
+            skippedAudioClips++;
           }
         }
       }
     }
   }
+
+  return {
+    title,
+    flVersion,
+    bpm,
+    foundBpmEvent,
+    skippedAudioClips,
+    channelCustomName,
+    channelSampleName,
+    channelPluginName,
+    channelTypes,
+    seenChannels,
+    patternNames,
+    patternNotesMap,
+    rawPlaylistItems,
+    ev172Count,
+    totalEvents,
+    exactEof: !vlqError && offset === end,
+    vlqError,
+  };
+}
+
+function scoreFlScan(scan: FlScanResult, headerNumChannels: number): number {
+  let score = 0;
+  if (scan.exactEof) score += 1000;
+  if (!scan.vlqError) score += 500;
+  if (scan.foundBpmEvent) score += 400;
+  if (headerNumChannels > 0) {
+    const diff = Math.abs(scan.seenChannels.size - headerNumChannels);
+    score += Math.max(0, 300 - diff * 40);
+  }
+  // Desynced streams hallucinate huge numbers of fake 0xAC events & corrupted notes
+  if (scan.ev172Count <= 10) score += 200;
+  else score -= Math.min(400, scan.ev172Count * 5);
+  // Count decoded notes (preferring real decoded patterns without wild garbage channels)
+  if (scan.seenChannels.size <= Math.max(64, headerNumChannels * 2)) {
+    score += 150;
+  }
+  return score;
+}
+
+export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): ImportResult {
+  const bytes = new Uint8Array(buffer);
+  const view = new DataView(buffer);
+
+  if (bytes.length < 22) {
+    throw new Error('File .flp non valido o incompleto.');
+  }
+  const hd = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+  if (hd !== 'FLhd') {
+    throw new Error(
+      'Intestazione FL Studio (FLhd) non trovata. Verifica che sia un vero file .flp.'
+    );
+  }
+
+  const hdLen = view.getUint32(4, true);
+  const headerNumChannels = view.getUint16(10, true);
+  const ppq = Math.max(24, view.getUint16(12, true) || 96);
+
+  let offset = 8 + hdLen;
+  if (offset + 8 > bytes.length) {
+    throw new Error('Blocco dati FLdt mancante nel file .flp.');
+  }
+  const dt = String.fromCharCode(
+    bytes[offset],
+    bytes[offset + 1],
+    bytes[offset + 2],
+    bytes[offset + 3]
+  );
+  if (dt !== 'FLdt') {
+    throw new Error('Intestazione FLdt non trovata nel file .flp.');
+  }
+  const dtLen = view.getUint32(offset + 4, true);
+  offset += 8;
+  const end = dtLen > 0 ? Math.min(bytes.length, offset + dtLen) : bytes.length;
+  const fallbackTitle = fileName.replace(/\.flp$/i, '');
+
+  // Peek FL version if Ev 199 is at the start of FLdt to pick the best initial Event 172 size
+  let preferred172Size: 1 | 4 = 4;
+  if (offset + 4 < end && bytes[offset] === 199) {
+    const vLen = bytes[offset + 1];
+    if (vLen > 0 && vLen < 64 && offset + 2 + vLen <= end) {
+      let ver = '';
+      for (let i = 0; i < vLen; i++) {
+        const ch = bytes[offset + 2 + i];
+        if (ch === 0) break;
+        if (ch >= 32 && ch <= 126) ver += String.fromCharCode(ch);
+      }
+      const major = parseInt(ver.split('.')[0] || '0', 10);
+      if (major >= 24) preferred172Size = 1;
+    }
+  }
+
+  let scan = scanFlpStream(bytes, view, offset, end, ppq, fallbackTitle, preferred172Size);
+  // If Event 172 (0xAC) appeared, compare against the alternate 172 payload size so both
+  // classic FL Studio (11–21) and modern FL Studio (24/25/26+) decode cleanly without desync.
+  if (scan.ev172Count > 0) {
+    const altSize: 1 | 4 = preferred172Size === 1 ? 4 : 1;
+    const altScan = scanFlpStream(bytes, view, offset, end, ppq, fallbackTitle, altSize);
+    if (scoreFlScan(altScan, headerNumChannels) > scoreFlScan(scan, headerNumChannels)) {
+      scan = altScan;
+    }
+  }
+
+  const {
+    title,
+    flVersion,
+    bpm,
+    skippedAudioClips,
+    channelCustomName,
+    channelSampleName,
+    channelPluginName,
+    channelTypes,
+    seenChannels,
+    patternNames,
+    patternNotesMap,
+    rawPlaylistItems,
+  } = scan;
 
   // Count total notes per FL channel index so musical channels always come first
   const notesPerChannel = new Map<number, number>();
@@ -1031,26 +1231,40 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
     .sort((a, b) => {
       const aHas = (notesPerChannel.get(a) ?? 0) > 0 ? 1 : 0;
       const bHas = (notesPerChannel.get(b) ?? 0) > 0 ? 1 : 0;
-      if (seenChannels.size > 24 && aHas !== bHas) return bHas - aHas;
+      if (seenChannels.size > 32 && aHas !== bHas) return bHas - aHas;
       return a - b;
     })
-    .slice(0, 24);
+    .slice(0, 32);
+
+  const isGenericFlName = (name: string): boolean =>
+    /^(canale\s*fl\b|empty$|default$|untitled$|sampler$)/i.test(name.trim());
 
   const resolveFlChannelName = (flIdx: number, fallbackIdx: number): string => {
     const custom = channelCustomName.get(flIdx);
     const sample = channelSampleName.get(flIdx);
     const plugin = channelPluginName.get(flIdx);
-    if (custom && !/^canale fl/i.test(custom)) return custom;
+    if (custom && !isGenericFlName(custom)) return custom;
     if (sample) return sample;
     if (plugin) return plugin;
+    if (custom) return custom;
     return `Canale FL ${fallbackIdx + 1}`;
   };
 
+  const isDrumPlugin = (plugin?: string): boolean =>
+    Boolean(plugin && /(\bfpc\b|drumaxx|drumpad|battery|bf?d|drum\s*machine|addictive\s*drums)/i.test(plugin));
+
   const channels: Channel[] =
     filteredFlChannels.length > 0
-      ? filteredFlChannels.map((flIdx, i) =>
-          createChannelFromName(`ch_fl_${flIdx}`, resolveFlChannelName(flIdx, i), i)
-        )
+      ? filteredFlChannels.map((flIdx, i) => {
+          const resolvedName = resolveFlChannelName(flIdx, i);
+          const plugin = channelPluginName.get(flIdx);
+          return createChannelFromName(
+            `ch_fl_${flIdx}`,
+            resolvedName,
+            i,
+            isDrumPlugin(plugin)
+          );
+        })
       : [
           createChannelFromName('ch_fl_0', 'Kick FL', 0, true),
           createChannelFromName('ch_fl_1', 'Snare FL', 1, true),
@@ -1068,7 +1282,7 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
     .sort((a, b) => {
       const aHas = patternNotesMap.has(a) ? 1 : 0;
       const bHas = patternNotesMap.has(b) ? 1 : 0;
-      if (patternNames.size + patternNotesMap.size > 24 && aHas !== bHas) return bHas - aHas;
+      if (patternNames.size + patternNotesMap.size > 32 && aHas !== bHas) return bHas - aHas;
       return a - b;
     });
   if (patIndices.length === 0) patIndices.push(1);
@@ -1079,7 +1293,7 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
   const flPatToPrimaryId = new Map<number, string>();
   const flPatToSplitIds = new Map<number, string[]>();
 
-  for (let idx = 0; idx < Math.min(24, patIndices.length); idx++) {
+  for (let idx = 0; idx < Math.min(32, patIndices.length); idx++) {
     const pIdx = patIndices[idx];
     const pNotes = patternNotesMap.get(pIdx);
     let maxNoteStep = 16;
@@ -1091,9 +1305,9 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
       }
     }
 
-    // Support 16, 32, or 64 steps per pattern; if > 64 steps, split cleanly into 64-step chunks so ZERO notes are dropped
+    // Support 16, 32, or 64 steps per pattern; if > 64 steps, split cleanly into 64-step chunks (up to 64 bars) so ZERO notes are dropped
     const chunkSize = maxNoteStep > 32 ? 64 : maxNoteStep > 16 ? 32 : 16;
-    const chunkCount = Math.max(1, Math.min(4, Math.ceil(maxNoteStep / chunkSize)));
+    const chunkCount = Math.max(1, Math.min(16, Math.ceil(maxNoteStep / chunkSize)));
     const splitIds: string[] = [];
 
     for (let chunk = 0; chunk < chunkCount; chunk++) {
@@ -1125,7 +1339,13 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
               totalSteps++;
             } else {
               // Store melodic or Piano Roll notes (also light step grid if integer step on drum)
-              if (ch.type === 'drum' && raw.pitch === 60 && Math.abs(relStart - intStep) < 0.01 && intStep >= 0 && intStep < chunkSize) {
+              if (
+                ch.type === 'drum' &&
+                raw.pitch === 60 &&
+                Math.abs(relStart - intStep) < 0.01 &&
+                intStep >= 0 &&
+                intStep < chunkSize
+              ) {
                 chData[ch.id].steps[intStep] = {
                   active: true,
                   velocity: raw.velocity,
@@ -1152,7 +1372,7 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
       patterns.push({
         id: patId,
         name: chunkCount > 1 ? `${baseName} (${chunk + 1}/${chunkCount})` : baseName,
-        color: CHANNEL_COLORS[(patterns.length) % CHANNEL_COLORS.length],
+        color: CHANNEL_COLORS[patterns.length % CHANNEL_COLORS.length],
         lengthSteps: chunkSize,
         channels: chData,
       });
@@ -1175,15 +1395,30 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
     usedTracks.forEach((origTrack, compactIdx) => {
       trackRemap.set(origTrack, compactIdx % Math.max(1, channels.length));
     });
-    validPlaylistItems.slice(0, 64).forEach((item, idx) => {
-      const patId = flPatToPrimaryId.get(item.patternIdx)!;
-      playlist.push({
-        id: `clip_fl_${idx}`,
-        patternId: patId,
-        trackIndex: trackRemap.get(item.trackIndex) ?? 0,
-        startBar: item.startBar,
-        lengthBars: item.lengthBars,
-      });
+    validPlaylistItems.slice(0, 128).forEach((item, idx) => {
+      const splitIds = flPatToSplitIds.get(item.patternIdx) ?? [flPatToPrimaryId.get(item.patternIdx)!];
+      const trackIndex = trackRemap.get(item.trackIndex) ?? 0;
+      if (splitIds.length === 1) {
+        playlist.push({
+          id: `clip_fl_${idx}`,
+          patternId: splitIds[0],
+          trackIndex,
+          startBar: item.startBar,
+          lengthBars: item.lengthBars,
+        });
+      } else {
+        let barCursor = item.startBar;
+        splitIds.forEach((pid, sIdx) => {
+          playlist.push({
+            id: `clip_fl_${idx}_s${sIdx}`,
+            patternId: pid,
+            trackIndex,
+            startBar: barCursor,
+            lengthBars: 4,
+          });
+          barCursor += 4;
+        });
+      }
     });
   } else {
     let cursorBar = 0;
@@ -1201,7 +1436,7 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
   }
 
   const maxBar = playlist.reduce((m, c) => Math.max(m, c.startBar + c.lengthBars), 4);
-  const loopEnd = Math.min(32, Math.max(4, maxBar));
+  const loopEnd = Math.min(64, Math.max(4, maxBar));
 
   const project: ProjectData = {
     id: `proj_fl_${Date.now()}`,
@@ -1222,11 +1457,17 @@ export function parseFlpBuffer(buffer: ArrayBuffer, fileName = 'Progetto FL'): I
   };
 
   const totalEvents = totalNotes + totalSteps;
+  const verLabel = flVersion ? ` (FL Studio ${flVersion}, PPQ ${ppq})` : ` (PPQ ${ppq})`;
   const notes: string[] = [
-    `File FL Studio (.flp) decodificato: ${bpm} BPM, ${channels.length} canali, ${patterns.length} pattern, ${totalNotes} note Piano Roll e ${totalSteps} step batteria.`,
+    `File FL Studio (.flp)${verLabel} decodificato: ${bpm} BPM, ${channels.length} canali, ${patterns.length} pattern, ${totalNotes} note Piano Roll e ${totalSteps} step batteria.`,
   ];
   if (validPlaylistItems.length > 0) {
-    notes.push(`Arrangiamento Playlist FL importato (${validPlaylistItems.length} clip).`);
+    notes.push(`Arrangiamento Playlist FL importato (${validPlaylistItems.length} clip pattern).`);
+  }
+  if (skippedAudioClips > 0) {
+    notes.push(
+      `Rilevate anche ${skippedAudioClips} clip audio/automazione nella Playlist FL (i file audio esterni non sono incorporati nel binario .flp).`
+    );
   }
   if (totalEvents === 0) {
     notes.push(

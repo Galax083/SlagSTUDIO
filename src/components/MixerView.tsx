@@ -49,8 +49,8 @@ export const MixerView: React.FC<MixerViewProps> = ({
     project.channels.find((c) => c.id === selectedChannelId) ?? project.channels[0];
 
   return (
-    <div className="flex flex-1 min-h-0 min-w-0 bg-[#1D1E22] overflow-hidden">
-      {/* Logic Pro Console Strips (Channels on left, Stereo Out on RIGHT!) */}
+    <div className="flex flex-1 min-h-0 min-w-0 bg-[#181614] overflow-hidden">
+      {/* Console Strips (Channels on left, Stereo Out on RIGHT) */}
       <div className="flex-1 flex items-stretch gap-1 p-2 overflow-x-auto min-w-0">
         {project.channels.map((ch) => {
           const isSel = ch.id === activeCh.id;
@@ -60,16 +60,16 @@ export const MixerView: React.FC<MixerViewProps> = ({
               onClick={() => onSelectChannel(ch.id)}
               className={`w-[82px] shrink-0 rounded-[4px] p-1.5 flex flex-col items-center justify-between gap-1.5 border cursor-pointer transition-colors ${
                 isSel
-                  ? 'bg-[#2E3139] border-[#3B82F6]'
-                  : 'bg-[#24252A] border-[#15161A] hover:bg-[#2A2C33]'
+                  ? 'bg-[#2E2A25] border-[#E89A42]'
+                  : 'bg-[#211E1B] border-[#13110F] hover:bg-[#282420]'
               }`}
             >
-              {/* Blue Audio FX Slot summary */}
+              {/* Instrument & FX Module summary */}
               <div className="w-full space-y-1">
-                <div className="lp-inst-slot w-full h-4 px-1.5 rounded-full text-[8px] font-semibold text-white flex items-center justify-center truncate">
+                <div className="lp-inst-slot w-full h-4 px-1.5 rounded-[3px] text-[8px] font-semibold text-[#F6FFF8] flex items-center justify-center truncate">
                   {ch.type === 'drum' ? 'Drum' : 'SlagSynth'}
                 </div>
-                <div className="lp-fx-slot w-full h-4 px-1.5 rounded-full text-[8px] font-medium text-white flex items-center justify-center truncate">
+                <div className="lp-fx-slot w-full h-4 px-1.5 rounded-[3px] text-[8px] font-medium text-[#FFF8EE] flex items-center justify-center truncate">
                   Channel EQ
                 </div>
               </div>
@@ -82,12 +82,12 @@ export const MixerView: React.FC<MixerViewProps> = ({
                 step={0.02}
                 defaultValue={0}
                 value={ch.pan}
-                color="#34C759"
+                color="#4FA872"
                 formatValue={(v) => (v === 0 ? 'C' : v < 0 ? `L${Math.round(-v * 64)}` : `R${Math.round(v * 64)}`)}
                 onChange={(pan) => onUpdateChannel(ch.id, { pan })}
               />
 
-              {/* Logic Fader + Meter */}
+              {/* Fader + Meter */}
               <div className="flex-1 flex items-center justify-center gap-2 min-h-[120px] w-full py-1">
                 <div className="relative w-5 h-full flex items-center justify-center shrink-0">
                   <input
@@ -102,22 +102,22 @@ export const MixerView: React.FC<MixerViewProps> = ({
                     className="studio-slider w-28 -rotate-90 origin-center shrink-0"
                   />
                 </div>
-                <div className="h-28 w-2.5 bg-[#121316] border border-[#2B2E36] p-[1px] flex items-end overflow-hidden rounded-[2px] shrink-0">
+                <div className="h-28 w-2.5 bg-[#100E0C] border border-[#2F2B26] p-[1px] flex items-end overflow-hidden rounded-[2px] shrink-0">
                   <div
                     ref={(el) => {
                       meterRefs.current[ch.id] = el;
                     }}
-                    className="w-full bg-gradient-to-t from-[#34C759] via-[#E5B526] to-[#FF3B30] transition-all duration-75"
+                    className="w-full bg-gradient-to-t from-[#3E9B65] via-[#DCA832] to-[#D94B43] transition-all duration-75"
                     style={{ height: '0%' }}
                   />
                 </div>
               </div>
 
-              <div className="text-[9px] font-mono tabular-nums text-[#A6ABB7] bg-[#16171B] w-full text-center py-0.5 rounded-[2px]">
+              <div className="text-[9px] font-mono tabular-nums text-[#C4B9A8] bg-[#141210] w-full text-center py-0.5 rounded-[2px]">
                 {gainToDbString(ch.volume)}
               </div>
 
-              {/* Blue M / Yellow S */}
+              {/* Terracotta M / Brass S */}
               <div className="flex items-center gap-1 w-full">
                 <button
                   type="button"
@@ -127,8 +127,8 @@ export const MixerView: React.FC<MixerViewProps> = ({
                   }}
                   className={`flex-1 py-0.5 text-[9px] font-bold rounded-[3px] border ${
                     ch.muted
-                      ? 'bg-[#3B82F6] border-[#60A5FA] text-white'
-                      : 'bg-[#1C1D22] border-[#343740] text-[#8E939E]'
+                      ? 'bg-[#C85A32] border-[#EB7A50] text-[#FFF8EE]'
+                      : 'bg-[#191714] border-[#35302A] text-[#968D80]'
                   }`}
                 >
                   M
@@ -141,17 +141,17 @@ export const MixerView: React.FC<MixerViewProps> = ({
                   }}
                   className={`flex-1 py-0.5 text-[9px] font-bold rounded-[3px] border ${
                     ch.solo
-                      ? 'bg-[#E5B526] border-[#FDE047] text-[#17181B]'
-                      : 'bg-[#1C1D22] border-[#343740] text-[#8E939E]'
+                      ? 'bg-[#DCA832] border-[#F4CA64] text-[#171410]'
+                      : 'bg-[#191714] border-[#35302A] text-[#968D80]'
                   }`}
                 >
                   S
                 </button>
               </div>
 
-              {/* Bottom Track Label + Color Bar (signature Logic Pro footer) */}
+              {/* Bottom Track Label + Color Bar */}
               <div className="w-full pt-0.5">
-                <div className="text-[10px] font-semibold text-[#ECEEF2] text-center truncate px-0.5">
+                <div className="text-[10px] font-semibold text-[#F4ECE0] text-center truncate px-0.5">
                   {ch.name}
                 </div>
                 <div
@@ -163,19 +163,19 @@ export const MixerView: React.FC<MixerViewProps> = ({
           );
         })}
 
-        {/* Signature Logic Pro Stereo Out (Master) Strip on the RIGHT */}
-        <div className="w-[94px] shrink-0 bg-[#272930] border border-[#3B82F6]/60 rounded-[4px] p-2 flex flex-col items-center justify-between gap-1.5 ml-1">
+        {/* Stereo Out (Master) Strip on the RIGHT */}
+        <div className="w-[94px] shrink-0 bg-[#25211D] border border-[#C97324]/70 rounded-[4px] p-2 flex flex-col items-center justify-between gap-1.5 ml-1">
           <div className="w-full space-y-1">
-            <div className="lp-fx-slot w-full h-4 px-1.5 rounded-full text-[8px] font-semibold text-white flex items-center justify-center truncate">
-              AdLimiter
+            <div className="lp-fx-slot w-full h-4 px-1.5 rounded-[3px] text-[8px] font-semibold text-[#FFF8EE] flex items-center justify-center truncate">
+              Tape Limiter
             </div>
             <button
               type="button"
               onClick={() => onUpdateMaster({ limiterEnabled: !project.master.limiterEnabled })}
               className={`w-full py-0.5 text-[9px] font-bold rounded-[3px] border ${
                 project.master.limiterEnabled
-                  ? 'bg-[#34C759]/20 border-[#34C759] text-[#7AF09A]'
-                  : 'bg-[#1C1D22] border-[#343740] text-[#8E939E]'
+                  ? 'bg-[#3E9B65]/20 border-[#4FA872] text-[#8CE0AC]'
+                  : 'bg-[#191714] border-[#35302A] text-[#968D80]'
               }`}
             >
               {project.master.limiterEnabled ? 'LIMITER ON' : 'BYPASS'}
@@ -196,47 +196,46 @@ export const MixerView: React.FC<MixerViewProps> = ({
               />
             </div>
 
-            <div className="flex gap-[2px] h-32 w-4 bg-[#121316] border border-[#2C2F37] p-[1px] rounded-[2px] shrink-0">
-              <div className="flex-1 h-full flex items-end overflow-hidden bg-[#191B20]">
+            <div className="flex gap-[2px] h-32 w-4 bg-[#100E0C] border border-[#2F2B26] p-[1px] rounded-[2px] shrink-0">
+              <div className="flex-1 h-full flex items-end overflow-hidden bg-[#181614]">
                 <div
                   ref={masterLRef}
-                  className="w-full bg-gradient-to-t from-[#34C759] via-[#E5B526] to-[#FF3B30] transition-all duration-75"
+                  className="w-full bg-gradient-to-t from-[#3E9B65] via-[#DCA832] to-[#D94B43] transition-all duration-75"
                   style={{ height: '0%' }}
                 />
               </div>
-              <div className="flex-1 h-full flex items-end overflow-hidden bg-[#191B20]">
+              <div className="flex-1 h-full flex items-end overflow-hidden bg-[#181614]">
                 <div
                   ref={masterRRef}
-                  className="w-full bg-gradient-to-t from-[#34C759] via-[#E5B526] to-[#FF3B30] transition-all duration-75"
+                  className="w-full bg-gradient-to-t from-[#3E9B65] via-[#DCA832] to-[#D94B43] transition-all duration-75"
                   style={{ height: '0%' }}
                 />
               </div>
             </div>
           </div>
 
-          <div className="text-[9px] font-mono tabular-nums text-[#E2F2FF] bg-[#131820] border border-[#283342] w-full text-center py-0.5 rounded-[2px]">
+          <div className="text-[9px] font-mono tabular-nums text-[#F4DEC0] bg-[#12100E] border border-[#352C22] w-full text-center py-0.5 rounded-[2px]">
             {gainToDbString(project.master.volume)}
           </div>
 
           <div className="w-full pt-0.5">
-            <div className="text-[10px] font-bold text-[#60A5FA] text-center">Stereo Out</div>
-            <div className="h-1.5 w-full rounded-[2px] mt-1 bg-[#3B82F6]" />
+            <div className="text-[10px] font-bold text-[#F0A44B] text-center">Stereo Out</div>
+            <div className="h-1.5 w-full rounded-[2px] mt-1 bg-[#D97E28]" />
           </div>
         </div>
       </div>
 
       {/* Right Channel EQ & Bus FX Panel */}
-      <aside className="w-[260px] shrink-0 bg-[#222328] border-l border-[#141518] p-2.5 overflow-y-auto space-y-2.5">
-        <div className="text-[11px] font-semibold text-[#ECEEF2] flex items-center justify-between border-b border-[#32353E] pb-1.5">
-          <span className="truncate">FX — {activeCh.name}</span>
-          <span
-            className="w-2.5 h-2.5 rounded-full shrink-0"
-            style={{ backgroundColor: activeCh.color }}
-          />
+      <aside className="w-[260px] shrink-0 bg-[#1E1C19] border-l border-[#11100E] p-2.5 overflow-y-auto space-y-2.5">
+        <div className="text-[11px] font-semibold text-[#F4ECE0] flex items-center justify-between border-b border-[#342F29] pb-1.5">
+          <span className="font-display truncate">FX — {activeCh.name}</span>
+          <span className="text-[9px] font-mono text-[#8C8275] shrink-0">
+            {activeCh.type === 'drum' ? 'DRUM' : 'SYNTH'}
+          </span>
         </div>
 
-        <div className="bg-[#292B31] border border-[#16171B] rounded-[5px] p-2 space-y-1.5">
-          <div className="text-[10px] font-semibold text-[#9EC4FA]">Channel EQ</div>
+        <div className="bg-[#25221E] border border-[#141210] rounded-[5px] p-2 space-y-1.5">
+          <div className="text-[10px] font-semibold text-[#F0A44B]">Channel EQ</div>
           <div className="flex items-center justify-around">
             <Knob
               label="Low"
@@ -245,7 +244,7 @@ export const MixerView: React.FC<MixerViewProps> = ({
               step={0.5}
               defaultValue={0}
               value={activeCh.fx.eqLow}
-              color="#60A5FA"
+              color="#E89A42"
               formatValue={(v) => `${v > 0 ? '+' : ''}${v}dB`}
               onChange={(eqLow) => onUpdateChannelFx(activeCh.id, { eqLow })}
             />
@@ -256,7 +255,7 @@ export const MixerView: React.FC<MixerViewProps> = ({
               step={0.5}
               defaultValue={0}
               value={activeCh.fx.eqMid}
-              color="#34C759"
+              color="#4FA872"
               formatValue={(v) => `${v > 0 ? '+' : ''}${v}dB`}
               onChange={(eqMid) => onUpdateChannelFx(activeCh.id, { eqMid })}
             />
@@ -267,15 +266,15 @@ export const MixerView: React.FC<MixerViewProps> = ({
               step={0.5}
               defaultValue={0}
               value={activeCh.fx.eqHigh}
-              color="#E5B526"
+              color="#DCA832"
               formatValue={(v) => `${v > 0 ? '+' : ''}${v}dB`}
               onChange={(eqHigh) => onUpdateChannelFx(activeCh.id, { eqHigh })}
             />
           </div>
         </div>
 
-        <div className="bg-[#292B31] border border-[#16171B] rounded-[5px] p-2 space-y-1.5">
-          <div className="text-[10px] font-semibold text-[#9EC4FA]">Overdrive & Filtri</div>
+        <div className="bg-[#25221E] border border-[#141210] rounded-[5px] p-2 space-y-1.5">
+          <div className="text-[10px] font-semibold text-[#F0A44B]">Tape Drive & Filtri</div>
           <div className="flex items-center justify-around">
             <Knob
               label="Drive"
@@ -284,7 +283,7 @@ export const MixerView: React.FC<MixerViewProps> = ({
               step={0.02}
               defaultValue={0}
               value={activeCh.fx.drive}
-              color="#FF5E57"
+              color="#D95948"
               formatValue={(v) => `${Math.round(v * 100)}%`}
               onChange={(drive) => onUpdateChannelFx(activeCh.id, { drive })}
             />
@@ -295,7 +294,7 @@ export const MixerView: React.FC<MixerViewProps> = ({
               step={10}
               defaultValue={24}
               value={activeCh.fx.hpFilter}
-              color="#60A5FA"
+              color="#E89A42"
               formatValue={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`)}
               onChange={(hpFilter) => onUpdateChannelFx(activeCh.id, { hpFilter })}
             />
@@ -306,16 +305,16 @@ export const MixerView: React.FC<MixerViewProps> = ({
               step={50}
               defaultValue={19000}
               value={activeCh.fx.lpFilter}
-              color="#60A5FA"
+              color="#E89A42"
               formatValue={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`)}
               onChange={(lpFilter) => onUpdateChannelFx(activeCh.id, { lpFilter })}
             />
           </div>
         </div>
 
-        <div className="bg-[#292B31] border border-[#16171B] rounded-[5px] p-2 space-y-1.5">
-          <div className="text-[10px] font-semibold text-[#7AF09A]">
-            Bus Stereo Delay & Space Designer
+        <div className="bg-[#25221E] border border-[#141210] rounded-[5px] p-2 space-y-1.5">
+          <div className="text-[10px] font-semibold text-[#6EC993]">
+            Bus Dub Echo & Spring Space
           </div>
           <div className="flex items-center justify-around">
             <Knob
@@ -325,7 +324,7 @@ export const MixerView: React.FC<MixerViewProps> = ({
               step={0.125}
               defaultValue={0.375}
               value={project.master.delayTime}
-              color="#34C759"
+              color="#4FA872"
               formatValue={(v) => `${Math.round(v * 100)}%`}
               onChange={(delayTime) => onUpdateMaster({ delayTime })}
             />
@@ -336,7 +335,7 @@ export const MixerView: React.FC<MixerViewProps> = ({
               step={0.02}
               defaultValue={0.34}
               value={project.master.delayFeedback}
-              color="#34C759"
+              color="#4FA872"
               formatValue={(v) => `${Math.round(v * 100)}%`}
               onChange={(delayFeedback) => onUpdateMaster({ delayFeedback })}
             />
@@ -347,7 +346,7 @@ export const MixerView: React.FC<MixerViewProps> = ({
               step={0.02}
               defaultValue={0.24}
               value={project.master.reverbMix}
-              color="#60A5FA"
+              color="#E89A42"
               formatValue={(v) => `${Math.round(v * 100)}%`}
               onChange={(reverbMix) => onUpdateMaster({ reverbMix })}
             />

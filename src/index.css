@@ -2,24 +2,27 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
-  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
-  --color-lp-bg: #1A1B1E;
-  --color-lp-surface: #232428;
-  --color-lp-panel: #2A2B30;
-  --color-lp-elevated: #32343A;
-  --color-lp-border: #141518;
-  --color-lp-hairline: #36383F;
-  --color-lp-blue: #3B82F6;
-  --color-lp-blue-slot: #2665C2;
-  --color-lp-green: #34C759;
-  --color-lp-yellow: #E5B526;
-  --color-lp-red: #FF3B30;
-  --color-lp-purple: #7C6DFF;
-  --color-lp-lcd: #121820;
-  --color-lp-lcd-text: #DDF1FF;
-  --color-lp-text: #E6E7EB;
-  --color-lp-muted: #9296A1;
+  --font-display: "Bricolage Grotesque", "Manrope", sans-serif;
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* SlagStudio Warm Obsidian & Analog Tape Console Tokens */
+  --color-slag-bg: #151412;
+  --color-slag-deep: #1A1816;
+  --color-slag-surface: #1F1D1A;
+  --color-slag-panel: #272420;
+  --color-slag-elevated: #322E29;
+  --color-slag-border: #11100E;
+  --color-slag-hairline: #3B3630;
+  --color-slag-amber: #D97E28;
+  --color-slag-amber-bright: #E89A42;
+  --color-slag-sage: #3E9B65;
+  --color-slag-gold: #DCA832;
+  --color-slag-crimson: #D94B43;
+  --color-slag-lcd: #12100E;
+  --color-slag-lcd-text: #F4DEC0;
+  --color-slag-text: #EFEAE2;
+  --color-slag-muted: #968D80;
 }
 
 @layer base {
@@ -29,8 +32,8 @@
     height: 100%;
     overflow: hidden;
     font-family: var(--font-sans);
-    background-color: #1A1B1E;
-    color: #E6E7EB;
+    background-color: #151412;
+    color: #EFEAE2;
   }
 
   button,
@@ -44,15 +47,15 @@
     height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #1A1B1E;
+    background: #151412;
   }
   ::-webkit-scrollbar-thumb {
-    background: #3F424A;
-    border: 1px solid #1A1B1E;
+    background: #3D3831;
+    border: 1px solid #151412;
     border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #555964;
+    background: #544D44;
   }
 
   input[type="range"].studio-slider {
@@ -64,8 +67,8 @@
   input[type="range"].studio-slider::-webkit-slider-runnable-track {
     height: 4px;
     border-radius: 2px;
-    background: #141518;
-    border: 1px solid #383B43;
+    background: #11100E;
+    border: 1px solid #3B3630;
   }
   input[type="range"].studio-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
@@ -74,53 +77,68 @@
     height: 14px;
     margin-top: -6px;
     border-radius: 2px;
-    background: linear-gradient(180deg, #E2E5EC 0%, #A9AFBC 100%);
-    border: 1px solid #141518;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
+    background: linear-gradient(180deg, #EDE5D8 0%, #B8AE9E 100%);
+    border: 1px solid #141210;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.55);
   }
   input[type="range"].studio-slider::-webkit-slider-thumb:hover {
-    background: linear-gradient(180deg, #FFFFFF 0%, #C7CDD8 100%);
+    background: linear-gradient(180deg, #FFF8EE 0%, #D4C8B4 100%);
   }
   input[type="range"].studio-slider:focus-visible {
     outline: none;
   }
   input[type="range"].studio-slider:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 0 0 2px #3B82F6;
+    box-shadow: 0 0 0 2px #E89A42;
   }
+}
+
+.font-display {
+  font-family: var(--font-display);
 }
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
 }
 
+/* Brushed dark walnut-graphite console bar */
 .lp-control-bar {
-  background: linear-gradient(180deg, #3A3C41 0%, #2D2F34 52%, #26272B 100%);
-  border-bottom: 1px solid #121316;
+  background: linear-gradient(180deg, #302C27 0%, #25221E 54%, #1E1C19 100%);
+  border-bottom: 1px solid #0F0E0C;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 220, 0.05);
 }
 
 .lp-subheader {
-  background: linear-gradient(180deg, #2E3036 0%, #25272C 100%);
-  border-bottom: 1px solid #16171A;
+  background: linear-gradient(180deg, #2A2723 0%, #221F1C 100%);
+  border-bottom: 1px solid #131210;
 }
 
+/* Warm phosphor tape-deck LCD */
 .lp-lcd {
-  background: linear-gradient(180deg, #0F141B 0%, #151C25 100%);
-  border: 1px solid #101318;
-  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.08);
+  background: linear-gradient(180deg, #0E0C0A 0%, #161310 100%);
+  border: 1px solid #0C0B09;
+  box-shadow:
+    inset 0 1px 5px rgba(0, 0, 0, 0.82),
+    0 1px 0 rgba(255, 238, 214, 0.08);
 }
 
+/* Tactile analog copper FX insert module */
 .lp-fx-slot {
-  background: linear-gradient(180deg, #2E71D4 0%, #2358AA 100%);
-  border: 1px solid #173A72;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  background: linear-gradient(180deg, #C77427 0%, #9E581A 100%);
+  border: 1px solid #6E3B0F;
+  box-shadow: inset 0 1px 0 rgba(255, 232, 200, 0.24);
 }
 
 .lp-fx-slot:hover {
-  background: linear-gradient(180deg, #3A7FE3 0%, #2966C2 100%);
+  background: linear-gradient(180deg, #D98230 0%, #B06420 100%);
 }
 
+/* Deep dub-sage software instrument slot */
 .lp-inst-slot {
-  background: linear-gradient(180deg, #2E8B57 0%, #226B42 100%);
-  border: 1px solid #16492D;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  background: linear-gradient(180deg, #358355 0%, #266440 100%);
+  border: 1px solid #19442B;
+  box-shadow: inset 0 1px 0 rgba(220, 255, 235, 0.2);
+}
+
+.lp-inst-slot:hover {
+  background: linear-gradient(180deg, #3F9663 0%, #2E754B 100%);
 }
