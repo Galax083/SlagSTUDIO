@@ -1,0 +1,100 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --color-fl-chrome: #454E56;
+  --color-fl-toolbar: #3C454D;
+  --color-fl-browser: #262C31;
+  --color-fl-grid: #2F3A42;
+  --color-fl-grid-alt: #35424B;
+  --color-fl-grid-line: #232C32;
+  --color-fl-border: #1E2429;
+  --color-fl-border-light: #56616B;
+  --color-fl-green: #72E07E;
+  --color-fl-note: #B4E3B7;
+  --color-fl-orange: #FF9C38;
+  --color-fl-red: #DF5656;
+  --color-fl-text: #E2E7EB;
+  --color-fl-muted: #98A4AE;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    font-family: var(--font-sans);
+    background-color: #2B3238;
+    color: #E2E7EB;
+  }
+
+  button,
+  select,
+  input {
+    font-family: inherit;
+  }
+
+  ::-webkit-scrollbar {
+    width: 9px;
+    height: 9px;
+  }
+  ::-webkit-scrollbar-track {
+    background: #23292E;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: #4E5861;
+    border: 1px solid #23292E;
+    border-radius: 2px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: #616D78;
+  }
+
+  input[type="range"].studio-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    background: transparent;
+    cursor: pointer;
+  }
+  input[type="range"].studio-slider::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 1px;
+    background: #1F262B;
+    border: 1px solid #3F4A52;
+  }
+  input[type="range"].studio-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 12px;
+    height: 12px;
+    margin-top: -5px;
+    border-radius: 2px;
+    background: #C9D3DA;
+    border: 1px solid #1C2227;
+  }
+  input[type="range"].studio-slider::-webkit-slider-thumb:hover {
+    background: #FF9C38;
+  }
+  input[type="range"].studio-slider:focus-visible {
+    outline: none;
+  }
+  input[type="range"].studio-slider:focus-visible::-webkit-slider-thumb {
+    box-shadow: 0 0 0 2px #FF9C38;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.fl-window-header {
+  background: linear-gradient(180deg, #4B555E 0%, #3E474F 100%);
+  border-bottom: 1px solid #1E2429;
+}
+
+.fl-toolbar-bg {
+  background: linear-gradient(180deg, #4D5760 0%, #3D454D 100%);
+}

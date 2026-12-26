@@ -1,0 +1,35 @@
+{
+  "appId": "org.slagstudio.daw",
+  "productName": "SlagStudio",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "electron/main.cjs",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      },
+      {
+        "target": "portable",
+        "arch": ["x64"]
+      }
+    ]
+  },
+  "nsis": {
+    "artifactName": "SlagStudio-Setup-${version}.${ext}",
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "SlagStudio"
+  },
+  "portable": {
+    "artifactName": "SlagStudio-Portable-${version}.${ext}"
+  }
+}
