@@ -2,22 +2,24 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Manrope", system-ui, -apple-system, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
-  --color-fl-chrome: #454E56;
-  --color-fl-toolbar: #3C454D;
-  --color-fl-browser: #262C31;
-  --color-fl-grid: #2F3A42;
-  --color-fl-grid-alt: #35424B;
-  --color-fl-grid-line: #232C32;
-  --color-fl-border: #1E2429;
-  --color-fl-border-light: #56616B;
-  --color-fl-green: #72E07E;
-  --color-fl-note: #B4E3B7;
-  --color-fl-orange: #FF9C38;
-  --color-fl-red: #DF5656;
-  --color-fl-text: #E2E7EB;
-  --color-fl-muted: #98A4AE;
+  --font-sans: "Manrope", -apple-system, BlinkMacSystemFont, "SF Pro Text", sans-serif;
+  --font-mono: "JetBrains Mono", "SF Mono", ui-monospace, monospace;
+  --color-lp-bg: #1A1B1E;
+  --color-lp-surface: #232428;
+  --color-lp-panel: #2A2B30;
+  --color-lp-elevated: #32343A;
+  --color-lp-border: #141518;
+  --color-lp-hairline: #36383F;
+  --color-lp-blue: #3B82F6;
+  --color-lp-blue-slot: #2665C2;
+  --color-lp-green: #34C759;
+  --color-lp-yellow: #E5B526;
+  --color-lp-red: #FF3B30;
+  --color-lp-purple: #7C6DFF;
+  --color-lp-lcd: #121820;
+  --color-lp-lcd-text: #DDF1FF;
+  --color-lp-text: #E6E7EB;
+  --color-lp-muted: #9296A1;
 }
 
 @layer base {
@@ -27,8 +29,8 @@
     height: 100%;
     overflow: hidden;
     font-family: var(--font-sans);
-    background-color: #2B3238;
-    color: #E2E7EB;
+    background-color: #1A1B1E;
+    color: #E6E7EB;
   }
 
   button,
@@ -38,19 +40,19 @@
   }
 
   ::-webkit-scrollbar {
-    width: 9px;
-    height: 9px;
+    width: 8px;
+    height: 8px;
   }
   ::-webkit-scrollbar-track {
-    background: #23292E;
+    background: #1A1B1E;
   }
   ::-webkit-scrollbar-thumb {
-    background: #4E5861;
-    border: 1px solid #23292E;
-    border-radius: 2px;
+    background: #3F424A;
+    border: 1px solid #1A1B1E;
+    border-radius: 4px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: #616D78;
+    background: #555964;
   }
 
   input[type="range"].studio-slider {
@@ -61,28 +63,29 @@
   }
   input[type="range"].studio-slider::-webkit-slider-runnable-track {
     height: 4px;
-    border-radius: 1px;
-    background: #1F262B;
-    border: 1px solid #3F4A52;
+    border-radius: 2px;
+    background: #141518;
+    border: 1px solid #383B43;
   }
   input[type="range"].studio-slider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     width: 12px;
-    height: 12px;
-    margin-top: -5px;
+    height: 14px;
+    margin-top: -6px;
     border-radius: 2px;
-    background: #C9D3DA;
-    border: 1px solid #1C2227;
+    background: linear-gradient(180deg, #E2E5EC 0%, #A9AFBC 100%);
+    border: 1px solid #141518;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
   }
   input[type="range"].studio-slider::-webkit-slider-thumb:hover {
-    background: #FF9C38;
+    background: linear-gradient(180deg, #FFFFFF 0%, #C7CDD8 100%);
   }
   input[type="range"].studio-slider:focus-visible {
     outline: none;
   }
   input[type="range"].studio-slider:focus-visible::-webkit-slider-thumb {
-    box-shadow: 0 0 0 2px #FF9C38;
+    box-shadow: 0 0 0 2px #3B82F6;
   }
 }
 
@@ -90,11 +93,34 @@
   font-variant-numeric: tabular-nums;
 }
 
-.fl-window-header {
-  background: linear-gradient(180deg, #4B555E 0%, #3E474F 100%);
-  border-bottom: 1px solid #1E2429;
+.lp-control-bar {
+  background: linear-gradient(180deg, #3A3C41 0%, #2D2F34 52%, #26272B 100%);
+  border-bottom: 1px solid #121316;
 }
 
-.fl-toolbar-bg {
-  background: linear-gradient(180deg, #4D5760 0%, #3D454D 100%);
+.lp-subheader {
+  background: linear-gradient(180deg, #2E3036 0%, #25272C 100%);
+  border-bottom: 1px solid #16171A;
+}
+
+.lp-lcd {
+  background: linear-gradient(180deg, #0F141B 0%, #151C25 100%);
+  border: 1px solid #101318;
+  box-shadow: inset 0 1px 4px rgba(0, 0, 0, 0.75), 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.lp-fx-slot {
+  background: linear-gradient(180deg, #2E71D4 0%, #2358AA 100%);
+  border: 1px solid #173A72;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+.lp-fx-slot:hover {
+  background: linear-gradient(180deg, #3A7FE3 0%, #2966C2 100%);
+}
+
+.lp-inst-slot {
+  background: linear-gradient(180deg, #2E8B57 0%, #226B42 100%);
+  border: 1px solid #16492D;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }

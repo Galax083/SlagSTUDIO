@@ -49,343 +49,311 @@ export const MixerView: React.FC<MixerViewProps> = ({
     project.channels.find((c) => c.id === selectedChannelId) ?? project.channels[0];
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 min-w-0 bg-[#2C353C] border border-[#1B2126]">
-      <div className="fl-window-header h-7 px-2.5 flex items-center justify-between shrink-0">
-        <span className="text-[11px] font-semibold text-[#E2E8ED]">
-          Mixer — Console Insert & Master
-        </span>
-        <span className="text-[10px] text-[#9EB0BD] font-mono tabular-nums">
-          Insert selezionato: {activeCh.name}
-        </span>
-      </div>
-
-      <div className="flex flex-1 min-h-0 min-w-0 overflow-hidden">
-        {/* Channel Fader Strips */}
-        <div className="flex-1 flex items-stretch gap-1 p-2 overflow-x-auto min-w-0">
-          {/* Master Strip (FL always puts Master on the left!) */}
-          <div className="w-[88px] shrink-0 bg-[#323C44] border border-[#1E252A] rounded-[2px] p-2 flex flex-col items-center justify-between gap-2">
-            <div className="w-full text-center border-b border-[#222A30] pb-1">
-              <div className="text-[10px] font-bold text-[#FF9C38]">MASTER</div>
-              <div className="text-[9px] font-mono tabular-nums text-[#9BAAB6]">
-                {gainToDbString(project.master.volume)}
-              </div>
-            </div>
-
-            <div className="flex-1 flex items-center gap-3 min-h-[220px] w-full justify-center py-2">
-              {/* Dual Stereo VU Meters */}
-              <div className="relative flex gap-[2px] h-full w-5 bg-[#192025] border border-[#12171B] p-[2px] rounded-[1px] shrink-0">
-                <div className="flex-1 h-full flex items-end overflow-hidden bg-[#222A30]">
-                  <div
-                    ref={masterLRef}
-                    className="w-full bg-gradient-to-t from-[#5FD36B] via-[#E5C954] to-[#E55B5B] transition-all duration-75"
-                    style={{ height: '0%' }}
-                  />
+    <div className="flex flex-1 min-h-0 min-w-0 bg-[#1D1E22] overflow-hidden">
+      {/* Logic Pro Console Strips (Channels on left, Stereo Out on RIGHT!) */}
+      <div className="flex-1 flex items-stretch gap-1 p-2 overflow-x-auto min-w-0">
+        {project.channels.map((ch) => {
+          const isSel = ch.id === activeCh.id;
+          return (
+            <div
+              key={ch.id}
+              onClick={() => onSelectChannel(ch.id)}
+              className={`w-[82px] shrink-0 rounded-[4px] p-1.5 flex flex-col items-center justify-between gap-1.5 border cursor-pointer transition-colors ${
+                isSel
+                  ? 'bg-[#2E3139] border-[#3B82F6]'
+                  : 'bg-[#24252A] border-[#15161A] hover:bg-[#2A2C33]'
+              }`}
+            >
+              {/* Blue Audio FX Slot summary */}
+              <div className="w-full space-y-1">
+                <div className="lp-inst-slot w-full h-4 px-1.5 rounded-full text-[8px] font-semibold text-white flex items-center justify-center truncate">
+                  {ch.type === 'drum' ? 'Drum' : 'SlagSynth'}
                 </div>
-                <div className="flex-1 h-full flex items-end overflow-hidden bg-[#222A30]">
-                  <div
-                    ref={masterRRef}
-                    className="w-full bg-gradient-to-t from-[#5FD36B] via-[#E5C954] to-[#E55B5B] transition-all duration-75"
-                    style={{ height: '0%' }}
-                  />
+                <div className="lp-fx-slot w-full h-4 px-1.5 rounded-full text-[8px] font-medium text-white flex items-center justify-center truncate">
+                  Channel EQ
                 </div>
               </div>
 
-              <div className="relative w-6 h-full flex items-center justify-center shrink-0">
-                <input
-                  type="range"
-                  aria-label="Fader Master"
-                  min={0}
-                  max={1.25}
-                  step={0.01}
-                  value={project.master.volume}
-                  onChange={(e) => onUpdateMaster({ volume: Number(e.target.value) })}
-                  className="studio-slider w-48 -rotate-90 origin-center shrink-0"
+              <Knob
+                label="Pan"
+                size={26}
+                min={-1}
+                max={1}
+                step={0.02}
+                defaultValue={0}
+                value={ch.pan}
+                color="#34C759"
+                formatValue={(v) => (v === 0 ? 'C' : v < 0 ? `L${Math.round(-v * 64)}` : `R${Math.round(v * 64)}`)}
+                onChange={(pan) => onUpdateChannel(ch.id, { pan })}
+              />
+
+              {/* Logic Fader + Meter */}
+              <div className="flex-1 flex items-center justify-center gap-2 min-h-[120px] w-full py-1">
+                <div className="relative w-5 h-full flex items-center justify-center shrink-0">
+                  <input
+                    type="range"
+                    aria-label={`Volume ${ch.name}`}
+                    min={0}
+                    max={1.25}
+                    step={0.01}
+                    value={ch.volume}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={(e) => onUpdateChannel(ch.id, { volume: Number(e.target.value) })}
+                    className="studio-slider w-28 -rotate-90 origin-center shrink-0"
+                  />
+                </div>
+                <div className="h-28 w-2.5 bg-[#121316] border border-[#2B2E36] p-[1px] flex items-end overflow-hidden rounded-[2px] shrink-0">
+                  <div
+                    ref={(el) => {
+                      meterRefs.current[ch.id] = el;
+                    }}
+                    className="w-full bg-gradient-to-t from-[#34C759] via-[#E5B526] to-[#FF3B30] transition-all duration-75"
+                    style={{ height: '0%' }}
+                  />
+                </div>
+              </div>
+
+              <div className="text-[9px] font-mono tabular-nums text-[#A6ABB7] bg-[#16171B] w-full text-center py-0.5 rounded-[2px]">
+                {gainToDbString(ch.volume)}
+              </div>
+
+              {/* Blue M / Yellow S */}
+              <div className="flex items-center gap-1 w-full">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleMute(ch.id);
+                  }}
+                  className={`flex-1 py-0.5 text-[9px] font-bold rounded-[3px] border ${
+                    ch.muted
+                      ? 'bg-[#3B82F6] border-[#60A5FA] text-white'
+                      : 'bg-[#1C1D22] border-[#343740] text-[#8E939E]'
+                  }`}
+                >
+                  M
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleSolo(ch.id);
+                  }}
+                  className={`flex-1 py-0.5 text-[9px] font-bold rounded-[3px] border ${
+                    ch.solo
+                      ? 'bg-[#E5B526] border-[#FDE047] text-[#17181B]'
+                      : 'bg-[#1C1D22] border-[#343740] text-[#8E939E]'
+                  }`}
+                >
+                  S
+                </button>
+              </div>
+
+              {/* Bottom Track Label + Color Bar (signature Logic Pro footer) */}
+              <div className="w-full pt-0.5">
+                <div className="text-[10px] font-semibold text-[#ECEEF2] text-center truncate px-0.5">
+                  {ch.name}
+                </div>
+                <div
+                  className="h-1.5 w-full rounded-[2px] mt-1"
+                  style={{ backgroundColor: ch.color }}
                 />
               </div>
             </div>
+          );
+        })}
 
+        {/* Signature Logic Pro Stereo Out (Master) Strip on the RIGHT */}
+        <div className="w-[94px] shrink-0 bg-[#272930] border border-[#3B82F6]/60 rounded-[4px] p-2 flex flex-col items-center justify-between gap-1.5 ml-1">
+          <div className="w-full space-y-1">
+            <div className="lp-fx-slot w-full h-4 px-1.5 rounded-full text-[8px] font-semibold text-white flex items-center justify-center truncate">
+              AdLimiter
+            </div>
             <button
               type="button"
               onClick={() => onUpdateMaster({ limiterEnabled: !project.master.limiterEnabled })}
-              className={`w-full py-1 text-[9px] font-bold rounded-[2px] border transition-colors ${
+              className={`w-full py-0.5 text-[9px] font-bold rounded-[3px] border ${
                 project.master.limiterEnabled
-                  ? 'bg-[#72E07E]/25 border-[#72E07E] text-[#9EF0A7]'
-                  : 'bg-[#262E34] border-[#1D2328] text-[#8E9CA7]'
+                  ? 'bg-[#34C759]/20 border-[#34C759] text-[#7AF09A]'
+                  : 'bg-[#1C1D22] border-[#343740] text-[#8E939E]'
               }`}
             >
-              LIMITER
+              {project.master.limiterEnabled ? 'LIMITER ON' : 'BYPASS'}
             </button>
           </div>
 
-          {/* Insert Tracks */}
-          {project.channels.map((ch, idx) => {
-            const isSel = ch.id === activeCh.id;
-            return (
-              <div
-                key={ch.id}
-                onClick={() => onSelectChannel(ch.id)}
-                className={`w-[78px] shrink-0 rounded-[2px] p-2 flex flex-col items-center justify-between gap-1.5 border cursor-pointer transition-colors ${
-                  isSel
-                    ? 'bg-[#3F4A53] border-[#FF9C38]'
-                    : 'bg-[#343E46] border-[#1F262B] hover:bg-[#3A454E]'
-                }`}
-              >
-                <div className="w-full text-center">
-                  <div
-                    className="h-1 w-full rounded-[1px] mb-1"
-                    style={{ backgroundColor: ch.color }}
-                  />
-                  <div className="text-[9px] text-[#8FA0AD] font-mono">Insert {idx + 1}</div>
-                  <div className="text-[10px] font-semibold text-[#E8EEF2] truncate">
-                    {ch.name}
-                  </div>
-                </div>
+          <div className="flex-1 flex items-center justify-center gap-2.5 min-h-[120px] w-full py-1">
+            <div className="relative w-6 h-full flex items-center justify-center shrink-0">
+              <input
+                type="range"
+                aria-label="Fader Stereo Out"
+                min={0}
+                max={1.25}
+                step={0.01}
+                value={project.master.volume}
+                onChange={(e) => onUpdateMaster({ volume: Number(e.target.value) })}
+                className="studio-slider w-32 -rotate-90 origin-center shrink-0"
+              />
+            </div>
 
-                <Knob
-                  label="Pan"
-                  size={28}
-                  min={-1}
-                  max={1}
-                  step={0.02}
-                  defaultValue={0}
-                  value={ch.pan}
-                  color="#95C5EB"
-                  formatValue={(v) => (v === 0 ? 'C' : v < 0 ? `L${Math.round(-v * 50)}` : `R${Math.round(v * 50)}`)}
-                  onChange={(pan) => onUpdateChannel(ch.id, { pan })}
+            <div className="flex gap-[2px] h-32 w-4 bg-[#121316] border border-[#2C2F37] p-[1px] rounded-[2px] shrink-0">
+              <div className="flex-1 h-full flex items-end overflow-hidden bg-[#191B20]">
+                <div
+                  ref={masterLRef}
+                  className="w-full bg-gradient-to-t from-[#34C759] via-[#E5B526] to-[#FF3B30] transition-all duration-75"
+                  style={{ height: '0%' }}
                 />
-
-                {/* VU + Fader */}
-                <div className="flex-1 flex items-center justify-center gap-2.5 min-h-[180px] w-full py-1">
-                  <div className="h-full w-3 bg-[#192025] border border-[#12171B] p-[2px] flex items-end overflow-hidden rounded-[1px] shrink-0">
-                    <div
-                      ref={(el) => {
-                        meterRefs.current[ch.id] = el;
-                      }}
-                      className="w-full bg-gradient-to-t from-[#6CD976] via-[#E5C954] to-[#E55B5B] transition-all duration-75"
-                      style={{ height: '0%' }}
-                    />
-                  </div>
-                  <div className="relative w-5 h-full flex items-center justify-center shrink-0">
-                    <input
-                      type="range"
-                      aria-label={`Volume ${ch.name}`}
-                      min={0}
-                      max={1.25}
-                      step={0.01}
-                      value={ch.volume}
-                      onClick={(e) => e.stopPropagation()}
-                      onChange={(e) => onUpdateChannel(ch.id, { volume: Number(e.target.value) })}
-                      className="studio-slider w-40 -rotate-90 origin-center shrink-0"
-                    />
-                  </div>
-                </div>
-
-                <div className="text-[9px] font-mono tabular-nums text-[#9FB0BD]">
-                  {gainToDbString(ch.volume)}
-                </div>
-
-                <div className="flex items-center gap-1 w-full">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleMute(ch.id);
-                    }}
-                    className={`flex-1 py-0.5 text-[9px] font-bold rounded-[2px] border ${
-                      ch.muted
-                        ? 'bg-[#232A30] border-[#4A555E] text-[#7D8A96]'
-                        : 'bg-[#72E07E] border-[#2C6B35] text-[#122014]'
-                    }`}
-                  >
-                    M
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onToggleSolo(ch.id);
-                    }}
-                    className={`flex-1 py-0.5 text-[9px] font-bold rounded-[2px] border ${
-                      ch.solo
-                        ? 'bg-[#FF9C38] border-[#FFD09B] text-[#1A1F24]'
-                        : 'bg-[#262E34] border-[#1D2328] text-[#98A6B2]'
-                    }`}
-                  >
-                    S
-                  </button>
-                </div>
               </div>
-            );
-          })}
+              <div className="flex-1 h-full flex items-end overflow-hidden bg-[#191B20]">
+                <div
+                  ref={masterRRef}
+                  className="w-full bg-gradient-to-t from-[#34C759] via-[#E5B526] to-[#FF3B30] transition-all duration-75"
+                  style={{ height: '0%' }}
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="text-[9px] font-mono tabular-nums text-[#E2F2FF] bg-[#131820] border border-[#283342] w-full text-center py-0.5 rounded-[2px]">
+            {gainToDbString(project.master.volume)}
+          </div>
+
+          <div className="w-full pt-0.5">
+            <div className="text-[10px] font-bold text-[#60A5FA] text-center">Stereo Out</div>
+            <div className="h-1.5 w-full rounded-[2px] mt-1 bg-[#3B82F6]" />
+          </div>
+        </div>
+      </div>
+
+      {/* Right Channel EQ & Bus FX Panel */}
+      <aside className="w-[260px] shrink-0 bg-[#222328] border-l border-[#141518] p-2.5 overflow-y-auto space-y-2.5">
+        <div className="text-[11px] font-semibold text-[#ECEEF2] flex items-center justify-between border-b border-[#32353E] pb-1.5">
+          <span className="truncate">FX — {activeCh.name}</span>
+          <span
+            className="w-2.5 h-2.5 rounded-full shrink-0"
+            style={{ backgroundColor: activeCh.color }}
+          />
         </div>
 
-        {/* Right FL-Style Insert FX Rack Inspector */}
-        <aside className="w-[270px] shrink-0 bg-[#272F36] border-l border-[#1B2126] p-3 overflow-y-auto space-y-3">
-          <div className="border-b border-[#37424B] pb-2">
-            <div className="text-[11px] font-bold text-[#E6EEF4] flex items-center gap-2">
-              <span
-                className="w-2.5 h-2.5 rounded-[1px]"
-                style={{ backgroundColor: activeCh.color }}
-              />
-              <span className="truncate">Rack FX — {activeCh.name}</span>
-            </div>
-            <p className="text-[10px] text-[#91A0AC] mt-0.5">
-              EQ parametrico, filtri, saturazione e mandate stereo.
-            </p>
+        <div className="bg-[#292B31] border border-[#16171B] rounded-[5px] p-2 space-y-1.5">
+          <div className="text-[10px] font-semibold text-[#9EC4FA]">Channel EQ</div>
+          <div className="flex items-center justify-around">
+            <Knob
+              label="Low"
+              min={-12}
+              max={12}
+              step={0.5}
+              defaultValue={0}
+              value={activeCh.fx.eqLow}
+              color="#60A5FA"
+              formatValue={(v) => `${v > 0 ? '+' : ''}${v}dB`}
+              onChange={(eqLow) => onUpdateChannelFx(activeCh.id, { eqLow })}
+            />
+            <Knob
+              label="Mid"
+              min={-12}
+              max={12}
+              step={0.5}
+              defaultValue={0}
+              value={activeCh.fx.eqMid}
+              color="#34C759"
+              formatValue={(v) => `${v > 0 ? '+' : ''}${v}dB`}
+              onChange={(eqMid) => onUpdateChannelFx(activeCh.id, { eqMid })}
+            />
+            <Knob
+              label="High"
+              min={-12}
+              max={12}
+              step={0.5}
+              defaultValue={0}
+              value={activeCh.fx.eqHigh}
+              color="#E5B526"
+              formatValue={(v) => `${v > 0 ? '+' : ''}${v}dB`}
+              onChange={(eqHigh) => onUpdateChannelFx(activeCh.id, { eqHigh })}
+            />
           </div>
+        </div>
 
-          <div className="bg-[#303940] border border-[#1E252A] rounded-[2px] p-2.5 space-y-2">
-            <div className="text-[10px] font-semibold text-[#CFD8DF]">EQ 3 Bande</div>
-            <div className="flex items-center justify-around">
-              <Knob
-                label="Bassi"
-                min={-12}
-                max={12}
-                step={0.5}
-                defaultValue={0}
-                value={activeCh.fx.eqLow}
-                color="#E8833A"
-                formatValue={(v) => `${v > 0 ? '+' : ''}${v}dB`}
-                onChange={(eqLow) => onUpdateChannelFx(activeCh.id, { eqLow })}
-              />
-              <Knob
-                label="Medi"
-                min={-12}
-                max={12}
-                step={0.5}
-                defaultValue={0}
-                value={activeCh.fx.eqMid}
-                color="#E5C954"
-                formatValue={(v) => `${v > 0 ? '+' : ''}${v}dB`}
-                onChange={(eqMid) => onUpdateChannelFx(activeCh.id, { eqMid })}
-              />
-              <Knob
-                label="Alti"
-                min={-12}
-                max={12}
-                step={0.5}
-                defaultValue={0}
-                value={activeCh.fx.eqHigh}
-                color="#72E07E"
-                formatValue={(v) => `${v > 0 ? '+' : ''}${v}dB`}
-                onChange={(eqHigh) => onUpdateChannelFx(activeCh.id, { eqHigh })}
-              />
-            </div>
+        <div className="bg-[#292B31] border border-[#16171B] rounded-[5px] p-2 space-y-1.5">
+          <div className="text-[10px] font-semibold text-[#9EC4FA]">Overdrive & Filtri</div>
+          <div className="flex items-center justify-around">
+            <Knob
+              label="Drive"
+              min={0}
+              max={1}
+              step={0.02}
+              defaultValue={0}
+              value={activeCh.fx.drive}
+              color="#FF5E57"
+              formatValue={(v) => `${Math.round(v * 100)}%`}
+              onChange={(drive) => onUpdateChannelFx(activeCh.id, { drive })}
+            />
+            <Knob
+              label="HPF"
+              min={20}
+              max={2000}
+              step={10}
+              defaultValue={24}
+              value={activeCh.fx.hpFilter}
+              color="#60A5FA"
+              formatValue={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`)}
+              onChange={(hpFilter) => onUpdateChannelFx(activeCh.id, { hpFilter })}
+            />
+            <Knob
+              label="LPF"
+              min={400}
+              max={20000}
+              step={50}
+              defaultValue={19000}
+              value={activeCh.fx.lpFilter}
+              color="#60A5FA"
+              formatValue={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`)}
+              onChange={(lpFilter) => onUpdateChannelFx(activeCh.id, { lpFilter })}
+            />
           </div>
+        </div>
 
-          <div className="bg-[#303940] border border-[#1E252A] rounded-[2px] p-2.5 space-y-2">
-            <div className="text-[10px] font-semibold text-[#CFD8DF]">
-              Distorsione & Filtri
-            </div>
-            <div className="flex items-center justify-around">
-              <Knob
-                label="Drive"
-                min={0}
-                max={1}
-                step={0.02}
-                defaultValue={0}
-                value={activeCh.fx.drive}
-                color="#DF5656"
-                formatValue={(v) => `${Math.round(v * 100)}%`}
-                onChange={(drive) => onUpdateChannelFx(activeCh.id, { drive })}
-              />
-              <Knob
-                label="HPF"
-                min={20}
-                max={2000}
-                step={10}
-                defaultValue={24}
-                value={activeCh.fx.hpFilter}
-                color="#95C5EB"
-                formatValue={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`)}
-                onChange={(hpFilter) => onUpdateChannelFx(activeCh.id, { hpFilter })}
-              />
-              <Knob
-                label="LPF"
-                min={400}
-                max={20000}
-                step={50}
-                defaultValue={19000}
-                value={activeCh.fx.lpFilter}
-                color="#95C5EB"
-                formatValue={(v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`)}
-                onChange={(lpFilter) => onUpdateChannelFx(activeCh.id, { lpFilter })}
-              />
-            </div>
+        <div className="bg-[#292B31] border border-[#16171B] rounded-[5px] p-2 space-y-1.5">
+          <div className="text-[10px] font-semibold text-[#7AF09A]">
+            Bus Stereo Delay & Space Designer
           </div>
-
-          <div className="bg-[#303940] border border-[#1E252A] rounded-[2px] p-2.5 space-y-2">
-            <div className="text-[10px] font-semibold text-[#CFD8DF]">
-              Mandate Delay & Reverb
-            </div>
-            <div className="flex items-center justify-around">
-              <Knob
-                label="Delay"
-                min={0}
-                max={1}
-                step={0.02}
-                defaultValue={0}
-                value={activeCh.fx.delaySend}
-                color="#C9A44C"
-                formatValue={(v) => `${Math.round(v * 100)}%`}
-                onChange={(delaySend) => onUpdateChannelFx(activeCh.id, { delaySend })}
-              />
-              <Knob
-                label="Reverb"
-                min={0}
-                max={1}
-                step={0.02}
-                defaultValue={0.08}
-                value={activeCh.fx.reverbSend}
-                color="#9374B8"
-                formatValue={(v) => `${Math.round(v * 100)}%`}
-                onChange={(reverbSend) => onUpdateChannelFx(activeCh.id, { reverbSend })}
-              />
-            </div>
+          <div className="flex items-center justify-around">
+            <Knob
+              label="Delay"
+              min={0.125}
+              max={1}
+              step={0.125}
+              defaultValue={0.375}
+              value={project.master.delayTime}
+              color="#34C759"
+              formatValue={(v) => `${Math.round(v * 100)}%`}
+              onChange={(delayTime) => onUpdateMaster({ delayTime })}
+            />
+            <Knob
+              label="Feedb."
+              min={0}
+              max={0.85}
+              step={0.02}
+              defaultValue={0.34}
+              value={project.master.delayFeedback}
+              color="#34C759"
+              formatValue={(v) => `${Math.round(v * 100)}%`}
+              onChange={(delayFeedback) => onUpdateMaster({ delayFeedback })}
+            />
+            <Knob
+              label="Reverb"
+              min={0}
+              max={0.8}
+              step={0.02}
+              defaultValue={0.24}
+              value={project.master.reverbMix}
+              color="#60A5FA"
+              formatValue={(v) => `${Math.round(v * 100)}%`}
+              onChange={(reverbMix) => onUpdateMaster({ reverbMix })}
+            />
           </div>
-
-          <div className="bg-[#303940] border border-[#1E252A] rounded-[2px] p-2.5 space-y-2">
-            <div className="text-[10px] font-semibold text-[#FF9C38]">
-              Bus Master (Delay / Reverb / Comp)
-            </div>
-            <div className="flex items-center justify-around">
-              <Knob
-                label="Tempo"
-                min={0.125}
-                max={1}
-                step={0.125}
-                defaultValue={0.375}
-                value={project.master.delayTime}
-                color="#FF9C38"
-                formatValue={(v) => `${Math.round(v * 100)}%`}
-                onChange={(delayTime) => onUpdateMaster({ delayTime })}
-              />
-              <Knob
-                label="Feedb."
-                min={0}
-                max={0.85}
-                step={0.02}
-                defaultValue={0.34}
-                value={project.master.delayFeedback}
-                color="#FF9C38"
-                formatValue={(v) => `${Math.round(v * 100)}%`}
-                onChange={(delayFeedback) => onUpdateMaster({ delayFeedback })}
-              />
-              <Knob
-                label="Rev Mix"
-                min={0}
-                max={0.8}
-                step={0.02}
-                defaultValue={0.24}
-                value={project.master.reverbMix}
-                color="#9374B8"
-                formatValue={(v) => `${Math.round(v * 100)}%`}
-                onChange={(reverbMix) => onUpdateMaster({ reverbMix })}
-              />
-            </div>
-          </div>
-        </aside>
-      </div>
+        </div>
+      </aside>
     </div>
   );
 };

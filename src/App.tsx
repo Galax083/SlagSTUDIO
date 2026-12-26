@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Piano, LayoutGrid, Sliders, AudioWaveform, X } from 'lucide-react';
 import type {
   Channel,
   DrumKind,
@@ -19,7 +20,6 @@ import {
   createEmptyProject,
 } from './data/presets';
 import { audioEngine } from './audio/audioEngine';
-import { encodeProjectToMidi } from './audio/midiExporter';
 import { buildChordNotes, quantizeStep } from './audio/musicTheory';
 import {
   addNotesToPattern,
@@ -36,13 +36,14 @@ import {
 } from './utils/storage';
 import { TopBar } from './components/TopBar';
 import { LibrarySidebar } from './components/LibrarySidebar';
+import { TrackInspector } from './components/TrackInspector';
 import { PlaylistView } from './components/PlaylistView';
 import { PianoRoll } from './components/PianoRoll';
 import { ChannelRack } from './components/ChannelRack';
 import { MixerView } from './components/MixerView';
 import { SynthView } from './components/SynthView';
 import { BottomDock } from './components/BottomDock';
-import { ProjectModal } from './components/ProjectModal';
+import { ProjectModal, type ProjectModalTab } from './components/ProjectModal';
 
 const KEY_TO_MIDI_OFFSET: Record<string, number> = {
   a: 0, // C
@@ -62,6 +63,8 @@ const KEY_TO_MIDI_OFFSET: Record<string, number> = {
   l: 14,
 };
 
+type BottomEditor = Exclude<ViewMode, 'playlist'>;
+
 export default function App() {
   const [project, setProject] = useState<ProjectData>(() => {
     return loadProjectFromStorage() ?? cloneProject(DEMO_PROJECTS[0]);
@@ -69,11 +72,12 @@ export default function App() {
   const [history, setHistory] = useState<ProjectData[]>([]);
   const [future, setFuture] = useState<ProjectData[]>([]);
 
-  const [activeView, setActiveView] = useState<ViewMode>('playlist');
-  // Default splitMode=true recreates the attached FL Studio screenshot:
-  // Browser + Pattern Picker + Playlist with Piano Roll docked cleanly below!
-  const [splitMode, setSplitMode] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  // Authentic Logic Pro 4-pane workspace toggles
+  const [libraryOpen, setLibraryOpen] = useState(true);
+  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [bottomOpen, setBottomOpen] = useState(true);
+  const [bottomEditor, setBottomEditor] = useState<BottomEditor>('pianoroll');
+  const [musicalTyping, setMusicalTyping] = useState(false);
 
   const [activePatternId, setActivePatternId] = useState<string>(
     () => project.patterns[0]?.id ?? 'pat_1'
@@ -84,7 +88,8 @@ export default function App() {
     return arp?.id ?? firstSynth?.id ?? project.channels[0]?.id ?? 'ch_kick';
   });
 
-  const [transportMode, setTransportMode] = useState<TransportMode>('song');
+  const [cycleEnabled, setCycleEnabled] = useState(true);
+  const [transportMode] = useState<TransportMode>('song');
   const [isPlaying, setIsPlaying] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
   const [metronome, setMetronome] = useState(false);
@@ -92,7 +97,7 @@ export default function App() {
   const [currentBar, setCurrentBar] = useState(0);
 
   const [modalOpen, setModalOpen] = useState(false);
-  const [modalTab, setModalTab] = useState<'project' | 'export' | 'shortcuts'>('project');
+  const [modalTab, setModalTab] = useState<ProjectModalTab>('import');
 
   const projectRef = useRef(project);
   projectRef.current = project;
@@ -146,6 +151,18 @@ export default function App() {
     });
   }, []);
 
+  const handleSelectBottomEditor = useCallback((view: ViewMode) => {
+    if (view === 'playlist') return;
+    setBottomEditor((prev) => {
+      if (prev === view) {
+        setBottomOpen((open) => !open);
+        return prev;
+      }
+      setBottomOpen(true);
+      return view;
+    });
+  }, []);
+
   const handleTogglePlay = useCallback(() => {
     if (isPlaying) {
       audioEngine.stop();
@@ -174,7 +191,13 @@ export default function App() {
     setCurrentBar(project.loopStartBar);
   }, [project.loopStartBar]);
 
-  // FL Studio authentic keyboard shortcuts (Space, F5-F9, Alt+F8, Ctrl+Z/Y, A-L live piano)
+  const handleRewind = useCallback(() => {
+    setCurrentStep(0);
+    setCurrentBar(0);
+    audioEngine.seek(0);
+  }, []);
+
+  // Logic Pro authentic keyboard shortcuts (Space, Y, I, E, D, X, B, C, K, Ctrl+Z/Y, Musical Typing)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       const tag = (e.target as HTMLElement)?.tagName;
@@ -183,37 +206,6 @@ export default function App() {
       if (e.code === 'Space') {
         e.preventDefault();
         handleTogglePlay();
-        return;
-      }
-      if (e.key === 'F5') {
-        e.preventDefault();
-        setActiveView('playlist');
-        return;
-      }
-      if (e.key === 'F6') {
-        e.preventDefault();
-        setActiveView('sequencer');
-        setSplitMode(false);
-        return;
-      }
-      if (e.key === 'F7') {
-        e.preventDefault();
-        setActiveView('pianoroll');
-        return;
-      }
-      if (e.key === 'F8') {
-        e.preventDefault();
-        if (e.altKey) setSidebarOpen((o) => !o);
-        else {
-          setActiveView('synth');
-          setSplitMode(false);
-        }
-        return;
-      }
-      if (e.key === 'F9') {
-        e.preventDefault();
-        setActiveView('mixer');
-        setSplitMode(false);
         return;
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
@@ -228,16 +220,56 @@ export default function App() {
         return;
       }
 
-      if (!e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey) {
-        const offset = KEY_TO_MIDI_OFFSET[e.key.toLowerCase()];
-        if (offset !== undefined) {
-          audioEngine.previewNote(selectedChannel, 60 + offset, 0.84, 0.36);
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+
+      const key = e.key.toLowerCase();
+
+      if (musicalTyping) {
+        if (!e.repeat) {
+          const offset = KEY_TO_MIDI_OFFSET[key];
+          if (offset !== undefined) {
+            audioEngine.previewNote(selectedChannel, 60 + offset, 0.84, 0.36);
+          }
         }
+        return;
+      }
+
+      if (key === 'y') {
+        e.preventDefault();
+        setLibraryOpen((o) => !o);
+      } else if (key === 'i') {
+        e.preventDefault();
+        setInspectorOpen((o) => !o);
+      } else if (key === 'e') {
+        e.preventDefault();
+        handleSelectBottomEditor('pianoroll');
+      } else if (key === 'd') {
+        e.preventDefault();
+        handleSelectBottomEditor('sequencer');
+      } else if (key === 'x') {
+        e.preventDefault();
+        handleSelectBottomEditor('mixer');
+      } else if (key === 'b') {
+        e.preventDefault();
+        handleSelectBottomEditor('synth');
+      } else if (key === 'c') {
+        e.preventDefault();
+        setCycleEnabled((c) => !c);
+      } else if (key === 'k') {
+        e.preventDefault();
+        setMetronome((m) => !m);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [handleTogglePlay, handleUndo, handleRedo, selectedChannel]);
+  }, [
+    handleTogglePlay,
+    handleUndo,
+    handleRedo,
+    handleSelectBottomEditor,
+    musicalTyping,
+    selectedChannel,
+  ]);
 
   const handleLoadProject = (nextProj: ProjectData) => {
     audioEngine.stop();
@@ -262,7 +294,7 @@ export default function App() {
     }
     const newPat = {
       id: newId,
-      name: `Pattern ${nextIdx}`,
+      name: `Regione ${nextIdx}`,
       color: CHANNEL_COLORS[(nextIdx - 1) % CHANNEL_COLORS.length],
       lengthSteps: 16,
       channels: channelsMap,
@@ -387,6 +419,16 @@ export default function App() {
     }));
   };
 
+  const handleToggleMute = (chId: string) => {
+    const ch = project.channels.find((c) => c.id === chId);
+    if (ch) handleUpdateChannel(chId, { muted: !ch.muted });
+  };
+
+  const handleToggleSolo = (chId: string) => {
+    const ch = project.channels.find((c) => c.id === chId);
+    if (ch) handleUpdateChannel(chId, { solo: !ch.solo });
+  };
+
   const handleApplyFxPreset = (fxId: string) => {
     const presets: Record<string, Partial<Channel['fx']>> = {
       distructor: { drive: 0.45, eqHigh: 2 },
@@ -433,21 +475,9 @@ export default function App() {
         };
       }),
     }));
-    setActiveView('pianoroll');
+    setBottomEditor('pianoroll');
+    setBottomOpen(true);
     if (notes[0]) audioEngine.previewNote(selectedChannel, notes[0].pitch, 0.78);
-  };
-
-  const handleExportMidiQuick = () => {
-    const bytes = encodeProjectToMidi(project, transportMode === 'pattern' ? activePattern : undefined);
-    const blob = new Blob([bytes], { type: 'audio/midi' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${project.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.mid`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleRandomizePattern = () => {
@@ -489,84 +519,60 @@ export default function App() {
     }));
   };
 
-  const showSplit = splitMode && (activeView === 'playlist' || activeView === 'pianoroll');
-
   return (
     <div
-      className="h-screen w-screen flex flex-col bg-[#2A3137] text-[#E2E7EB] overflow-hidden"
+      className="h-screen w-screen flex flex-col bg-[#191A1D] text-[#E6E8EE] overflow-hidden"
       data-playing={isPlaying ? 'true' : 'false'}
     >
+      {/* Top Logic Pro Control Bar */}
       <TopBar
         projectName={project.name}
         bpm={project.bpm}
-        swing={project.swing}
+        rootNote={project.rootNote}
+        scale={project.scale}
         isPlaying={isPlaying}
         isRecording={isRecording}
         metronome={metronome}
+        cycleEnabled={cycleEnabled}
         transportMode={transportMode}
         currentStep={currentStep}
         currentBar={currentBar}
-        activeView={activeView}
-        splitMode={splitMode}
-        sidebarOpen={sidebarOpen}
-        activePattern={activePattern}
-        patterns={project.patterns}
+        bottomEditor={bottomEditor}
+        bottomOpen={bottomOpen}
+        libraryOpen={libraryOpen}
+        inspectorOpen={inspectorOpen}
         canUndo={history.length > 0}
         canRedo={future.length > 0}
         masterVolume={project.master.volume}
         onTogglePlay={handleTogglePlay}
         onStop={handleStop}
+        onRewind={handleRewind}
         onToggleRecord={() => setIsRecording((r) => !r)}
+        onToggleCycle={() => setCycleEnabled((c) => !c)}
         onToggleMetronome={() => setMetronome((m) => !m)}
-        onModeChange={setTransportMode}
         onBpmChange={(bpm) => setProject((prev) => ({ ...prev, bpm }))}
-        onSwingChange={(swing) => setProject((prev) => ({ ...prev, swing }))}
         onMasterVolumeChange={(volume) => handleUpdateMaster({ volume })}
-        onViewChange={(view) => {
-          setActiveView(view);
-          if (view !== 'playlist' && view !== 'pianoroll') setSplitMode(false);
-        }}
-        onToggleSplitMode={() => {
-          setSplitMode((s) => !s);
-          if (activeView !== 'playlist' && activeView !== 'pianoroll') {
-            setActiveView('playlist');
-          }
-        }}
-        onToggleSidebar={() => setSidebarOpen((o) => !o)}
-        onSelectPattern={setActivePatternId}
-        onAddPattern={handleAddPattern}
+        onToggleLibrary={() => setLibraryOpen((o) => !o)}
+        onToggleInspector={() => setInspectorOpen((o) => !o)}
+        onSelectBottomEditor={handleSelectBottomEditor}
         onUndo={handleUndo}
         onRedo={handleRedo}
-        onOpenProjectModal={(tab) => {
+        onOpenModal={(tab) => {
           setModalTab(tab);
           setModalOpen(true);
         }}
-        onExportMidi={handleExportMidiQuick}
-        onNewProject={() => handleLoadProject(createEmptyProject('Nuovo Beat Slag'))}
-        onAddChannel={(type) => handleAddChannel(type)}
       />
 
-      {/* Main FL Studio Multi-Window Body */}
-      <main className="flex-1 flex min-h-0 min-w-0 overflow-hidden bg-[#232A2F]">
-        {sidebarOpen && (
+      {/* Main Logic Pro 4-Pane Workspace: Library | Channel Inspector | Tracks + Docked Editor */}
+      <main className="flex-1 flex min-h-0 min-w-0 overflow-hidden bg-[#191A1D]">
+        {libraryOpen && (
           <LibrarySidebar
             project={project}
-            activePattern={activePattern}
             selectedChannel={selectedChannel}
             onLoadProject={handleLoadProject}
-            onSelectChannel={(id) => {
-              setSelectedChannelId(id);
-              const ch = project.channels.find((c) => c.id === id);
-              if (ch) audioEngine.previewNote(ch, 60, 0.72);
-            }}
-            onSelectPattern={setActivePatternId}
             onApplySynthPreset={(preset) => {
               handleUpdateSynth(selectedChannel.id, preset);
-              audioEngine.previewNote(
-                { ...selectedChannel, synth: preset },
-                60,
-                0.8
-              );
+              audioEngine.previewNote({ ...selectedChannel, synth: preset }, 60, 0.8);
             }}
             onAddDrumChannel={(kind, label, color) =>
               handleAddChannel('drum', kind, label, color)
@@ -579,358 +585,298 @@ export default function App() {
           />
         )}
 
-        <div className="flex-1 flex flex-col min-h-0 min-w-0 p-1 gap-1 overflow-hidden">
-          {showSplit ? (
-            <>
-              {/* Top Half: FL Playlist Arrangement */}
-              <div className="flex flex-[54] min-h-0 min-w-0">
-                <PlaylistView
-                  project={project}
-                  activePatternId={activePattern.id}
-                  currentBar={currentBar}
-                  isPlaying={isPlaying}
-                  onSelectPattern={setActivePatternId}
-                  onAddPattern={handleAddPattern}
-                  onDuplicatePattern={handleDuplicatePattern}
-                  onPlaceClip={(patternId, trackIndex, startBar) => {
-                    const pat = project.patterns.find((p) => p.id === patternId);
-                    const lenBars = Math.max(1, Math.round((pat?.lengthSteps ?? 16) / 16));
-                    const newClip = {
+        {inspectorOpen && (
+          <TrackInspector
+            channel={selectedChannel}
+            onUpdateChannel={handleUpdateChannel}
+            onUpdateChannelFx={handleUpdateChannelFx}
+            onToggleMute={handleToggleMute}
+            onToggleSolo={handleToggleSolo}
+            onOpenSynth={() => {
+              setBottomEditor('synth');
+              setBottomOpen(true);
+            }}
+            onOpenMixer={() => {
+              setBottomEditor('mixer');
+              setBottomOpen(true);
+            }}
+          />
+        )}
+
+        {/* Center Column: Upper Tracks Area + Docked Lower Editor Drawer */}
+        <div className="flex-1 flex flex-col min-h-0 min-w-0 overflow-hidden">
+          <div className={`flex min-h-0 min-w-0 ${bottomOpen ? 'flex-[52]' : 'flex-1'}`}>
+            <PlaylistView
+              project={project}
+              activePatternId={activePattern.id}
+              selectedChannelId={selectedChannel.id}
+              currentBar={currentBar}
+              isPlaying={isPlaying}
+              cycleEnabled={cycleEnabled}
+              onSelectPattern={setActivePatternId}
+              onSelectChannel={setSelectedChannelId}
+              onAddPattern={handleAddPattern}
+              onDuplicatePattern={handleDuplicatePattern}
+              onAddChannel={(type) => handleAddChannel(type)}
+              onUpdateChannel={handleUpdateChannel}
+              onToggleMute={handleToggleMute}
+              onToggleSolo={handleToggleSolo}
+              onPlaceClip={(patternId, trackIndex, startBar) => {
+                const pat = project.patterns.find((p) => p.id === patternId);
+                const lenBars = Math.max(1, Math.round((pat?.lengthSteps ?? 16) / 16));
+                commitProject((prev) => ({
+                  ...prev,
+                  playlist: [
+                    ...prev.playlist,
+                    {
                       id: `clip_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
                       patternId,
                       trackIndex,
                       startBar,
                       lengthBars: lenBars,
-                    };
-                    commitProject((prev) => ({
-                      ...prev,
-                      playlist: [...prev.playlist, newClip],
-                    }));
-                  }}
-                  onRemoveClip={(clipId) =>
-                    commitProject((prev) => ({
-                      ...prev,
-                      playlist: prev.playlist.filter((c) => c.id !== clipId),
-                    }))
-                  }
-                  onMoveClip={(clipId, nextTrack, nextStartBar) =>
-                    setProject((prev) => ({
-                      ...prev,
-                      playlist: prev.playlist.map((c) =>
-                        c.id === clipId
-                          ? { ...c, trackIndex: nextTrack, startBar: nextStartBar }
-                          : c
-                      ),
-                    }))
-                  }
-                  onSeekBar={(bar) => {
-                    setCurrentBar(bar);
-                    audioEngine.seek(bar * 16);
-                  }}
-                  onOpenPatternInPianoRoll={(patId) => {
-                    setActivePatternId(patId);
-                    setActiveView('pianoroll');
-                  }}
-                  onSetLoopEndBar={(loopEndBar) =>
-                    setProject((prev) => ({ ...prev, loopEndBar }))
-                  }
-                />
-              </div>
+                    },
+                  ],
+                }));
+              }}
+              onRemoveClip={(clipId) =>
+                commitProject((prev) => ({
+                  ...prev,
+                  playlist: prev.playlist.filter((c) => c.id !== clipId),
+                }))
+              }
+              onMoveClip={(clipId, nextTrack, nextStartBar) =>
+                setProject((prev) => ({
+                  ...prev,
+                  playlist: prev.playlist.map((c) =>
+                    c.id === clipId
+                      ? { ...c, trackIndex: nextTrack, startBar: nextStartBar }
+                      : c
+                  ),
+                }))
+              }
+              onSeekBar={(bar) => {
+                setCurrentBar(bar);
+                audioEngine.seek(bar * 16);
+              }}
+              onOpenPatternInPianoRoll={(patId, chId) => {
+                setActivePatternId(patId);
+                if (chId) setSelectedChannelId(chId);
+                setBottomEditor('pianoroll');
+                setBottomOpen(true);
+              }}
+              onSetLoopEndBar={(loopEndBar) =>
+                setProject((prev) => ({ ...prev, loopEndBar }))
+              }
+            />
+          </div>
 
-              {/* Bottom Half: FL Piano Roll (always visible in split mode like the reference!) */}
-              <div className="flex flex-[46] min-h-0 min-w-0">
-                <PianoRoll
-                  compact
-                  channel={selectedChannel}
-                  channels={project.channels}
-                  pattern={activePattern}
-                  rootNote={project.rootNote}
-                  scale={project.scale}
-                  currentStep={currentStep}
-                  isPlaying={isPlaying}
-                  onSelectChannel={setSelectedChannelId}
-                  onPreviewNote={(ch, pitch, vel) => audioEngine.previewNote(ch, pitch, vel)}
-                  onAddNotes={(notes) =>
-                    commitProject((prev) =>
-                      addNotesToPattern(prev, activePattern.id, selectedChannel.id, notes)
-                    )
-                  }
-                  onRemoveNote={(noteId) =>
-                    commitProject((prev) =>
-                      removeNoteFromPattern(prev, activePattern.id, selectedChannel.id, noteId)
-                    )
-                  }
-                  onUpdateNote={(noteId, patch) =>
-                    setProject((prev) =>
-                      updateNoteInPattern(prev, activePattern.id, selectedChannel.id, noteId, patch)
-                    )
-                  }
-                  onClearNotes={() =>
-                    commitProject((prev) => ({
-                      ...prev,
-                      patterns: prev.patterns.map((pat) => {
-                        if (pat.id !== activePattern.id) return pat;
-                        const existing =
-                          pat.channels[selectedChannel.id] ??
-                          createEmptyPatternChannel(pat.lengthSteps);
-                        return {
-                          ...pat,
-                          channels: {
-                            ...pat.channels,
-                            [selectedChannel.id]: { ...existing, notes: [] },
-                          },
-                        };
-                      }),
-                    }))
-                  }
-                  onScaleChange={(rootNote: number, scale: ScaleType) =>
-                    setProject((prev) => ({ ...prev, rootNote, scale }))
-                  }
-                  onQuantizeNotes={(snap) =>
-                    commitProject((prev) => ({
-                      ...prev,
-                      patterns: prev.patterns.map((pat) => {
-                        if (pat.id !== activePattern.id) return pat;
-                        const existing = pat.channels[selectedChannel.id];
-                        if (!existing) return pat;
-                        return {
-                          ...pat,
-                          channels: {
-                            ...pat.channels,
-                            [selectedChannel.id]: {
-                              ...existing,
-                              notes: existing.notes.map((n) => ({
-                                ...n,
-                                startStep: quantizeStep(n.startStep, snap),
-                              })),
-                            },
-                          },
-                        };
-                      }),
-                    }))
-                  }
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              {activeView === 'playlist' && (
-                <PlaylistView
-                  project={project}
-                  activePatternId={activePattern.id}
-                  currentBar={currentBar}
-                  isPlaying={isPlaying}
-                  onSelectPattern={setActivePatternId}
-                  onAddPattern={handleAddPattern}
-                  onDuplicatePattern={handleDuplicatePattern}
-                  onPlaceClip={(patternId, trackIndex, startBar) => {
-                    const pat = project.patterns.find((p) => p.id === patternId);
-                    const lenBars = Math.max(1, Math.round((pat?.lengthSteps ?? 16) / 16));
-                    commitProject((prev) => ({
-                      ...prev,
-                      playlist: [
-                        ...prev.playlist,
-                        {
-                          id: `clip_${Date.now()}`,
-                          patternId,
-                          trackIndex,
-                          startBar,
-                          lengthBars: lenBars,
-                        },
-                      ],
-                    }));
-                  }}
-                  onRemoveClip={(clipId) =>
-                    commitProject((prev) => ({
-                      ...prev,
-                      playlist: prev.playlist.filter((c) => c.id !== clipId),
-                    }))
-                  }
-                  onMoveClip={(clipId, nextTrack, nextStartBar) =>
-                    setProject((prev) => ({
-                      ...prev,
-                      playlist: prev.playlist.map((c) =>
-                        c.id === clipId
-                          ? { ...c, trackIndex: nextTrack, startBar: nextStartBar }
-                          : c
-                      ),
-                    }))
-                  }
-                  onSeekBar={(bar) => {
-                    setCurrentBar(bar);
-                    audioEngine.seek(bar * 16);
-                  }}
-                  onOpenPatternInPianoRoll={(patId) => {
-                    setActivePatternId(patId);
-                    setActiveView('pianoroll');
-                  }}
-                  onSetLoopEndBar={(loopEndBar) =>
-                    setProject((prev) => ({ ...prev, loopEndBar }))
-                  }
-                />
-              )}
-
-              {activeView === 'pianoroll' && (
-                <PianoRoll
-                  channel={selectedChannel}
-                  channels={project.channels}
-                  pattern={activePattern}
-                  rootNote={project.rootNote}
-                  scale={project.scale}
-                  currentStep={currentStep}
-                  isPlaying={isPlaying}
-                  onSelectChannel={setSelectedChannelId}
-                  onPreviewNote={(ch, pitch, vel) => audioEngine.previewNote(ch, pitch, vel)}
-                  onAddNotes={(notes) =>
-                    commitProject((prev) =>
-                      addNotesToPattern(prev, activePattern.id, selectedChannel.id, notes)
-                    )
-                  }
-                  onRemoveNote={(noteId) =>
-                    commitProject((prev) =>
-                      removeNoteFromPattern(prev, activePattern.id, selectedChannel.id, noteId)
-                    )
-                  }
-                  onUpdateNote={(noteId, patch) =>
-                    setProject((prev) =>
-                      updateNoteInPattern(prev, activePattern.id, selectedChannel.id, noteId, patch)
-                    )
-                  }
-                  onClearNotes={() =>
-                    commitProject((prev) => ({
-                      ...prev,
-                      patterns: prev.patterns.map((pat) => {
-                        if (pat.id !== activePattern.id) return pat;
-                        const existing =
-                          pat.channels[selectedChannel.id] ??
-                          createEmptyPatternChannel(pat.lengthSteps);
-                        return {
-                          ...pat,
-                          channels: {
-                            ...pat.channels,
-                            [selectedChannel.id]: { ...existing, notes: [] },
-                          },
-                        };
-                      }),
-                    }))
-                  }
-                  onScaleChange={(rootNote: number, scale: ScaleType) =>
-                    setProject((prev) => ({ ...prev, rootNote, scale }))
-                  }
-                  onQuantizeNotes={(snap) =>
-                    commitProject((prev) => ({
-                      ...prev,
-                      patterns: prev.patterns.map((pat) => {
-                        if (pat.id !== activePattern.id) return pat;
-                        const existing = pat.channels[selectedChannel.id];
-                        if (!existing) return pat;
-                        return {
-                          ...pat,
-                          channels: {
-                            ...pat.channels,
-                            [selectedChannel.id]: {
-                              ...existing,
-                              notes: existing.notes.map((n) => ({
-                                ...n,
-                                startStep: quantizeStep(n.startStep, snap),
-                              })),
-                            },
-                          },
-                        };
-                      }),
-                    }))
-                  }
-                />
-              )}
-
-              {activeView === 'sequencer' && (
-                <ChannelRack
-                  project={project}
-                  pattern={activePattern}
-                  selectedChannelId={selectedChannel.id}
-                  currentStep={currentStep}
-                  isPlaying={isPlaying}
-                  onSelectChannel={setSelectedChannelId}
-                  onToggleStep={(chId, sIdx) => {
-                    commitProject((prev) =>
-                      toggleStepInProject(prev, activePattern.id, chId, sIdx)
+          {bottomOpen && (
+            <section
+              aria-label="Editor Inferiore Logic"
+              className="flex flex-[48] flex-col min-h-0 min-w-0 border-t-2 border-[#121316] bg-[#1C1D21]"
+            >
+              {/* Logic Pro Docked Editor Tab Strip */}
+              <div className="h-7 px-2.5 bg-[#26272D] border-b border-[#141518] flex items-center justify-between gap-2 shrink-0 select-none">
+                <div className="flex items-center gap-1 overflow-x-auto">
+                  {(
+                    [
+                      { id: 'pianoroll', label: 'Piano Roll', keyHint: 'E', icon: Piano },
+                      { id: 'sequencer', label: 'Step Sequencer', keyHint: 'D', icon: LayoutGrid },
+                      { id: 'mixer', label: 'Mixer', keyHint: 'X', icon: Sliders },
+                      { id: 'synth', label: 'Smart Controls', keyHint: 'B', icon: AudioWaveform },
+                    ] as const
+                  ).map((item) => {
+                    const Icon = item.icon;
+                    const active = bottomEditor === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setBottomEditor(item.id)}
+                        className={`flex items-center gap-1.5 px-2.5 py-0.5 rounded-[4px] text-[10px] font-semibold transition-colors whitespace-nowrap ${
+                          active
+                            ? 'bg-[#2A72D5] text-white'
+                            : 'text-[#A2A7B3] hover:text-white hover:bg-[#32343C]'
+                        }`}
+                      >
+                        <Icon className="w-3 h-3" />
+                        <span>{item.label}</span>
+                        <span className="text-[9px] opacity-60 font-mono">{item.keyHint}</span>
+                      </button>
                     );
-                    const ch = project.channels.find((c) => c.id === chId);
-                    if (ch) audioEngine.previewNote(ch, 60, 0.8);
-                  }}
-                  onSetStepVelocity={(chId, sIdx, vel) =>
-                    setProject((prev) =>
-                      setStepVelocityInProject(prev, activePattern.id, chId, sIdx, vel)
-                    )
-                  }
-                  onToggleMute={(chId) => {
-                    const ch = project.channels.find((c) => c.id === chId);
-                    if (ch) handleUpdateChannel(chId, { muted: !ch.muted });
-                  }}
-                  onToggleSolo={(chId) => {
-                    const ch = project.channels.find((c) => c.id === chId);
-                    if (ch) handleUpdateChannel(chId, { solo: !ch.solo });
-                  }}
-                  onUpdateChannel={handleUpdateChannel}
-                  onOpenPianoRoll={(chId) => {
-                    setSelectedChannelId(chId);
-                    setActiveView('pianoroll');
-                  }}
-                  onOpenSynth={(chId) => {
-                    setSelectedChannelId(chId);
-                    setActiveView('synth');
-                  }}
-                  onAddChannel={(type) => handleAddChannel(type)}
-                  onRemoveChannel={handleRemoveChannel}
-                  onResizePattern={(len) =>
-                    commitProject((prev) => ({
-                      ...prev,
-                      patterns: prev.patterns.map((p) =>
-                        p.id === activePattern.id ? resizePatternSteps(p, len) : p
-                      ),
-                    }))
-                  }
-                  onDuplicatePattern={() => handleDuplicatePattern(activePattern.id)}
-                  onClearPattern={handleClearPattern}
-                  onRandomizePattern={handleRandomizePattern}
-                />
-              )}
+                  })}
+                </div>
 
-              {activeView === 'mixer' && (
-                <MixerView
-                  project={project}
-                  selectedChannelId={selectedChannel.id}
-                  onSelectChannel={setSelectedChannelId}
-                  onUpdateChannel={handleUpdateChannel}
-                  onUpdateChannelFx={handleUpdateChannelFx}
-                  onUpdateMaster={handleUpdateMaster}
-                  onToggleMute={(chId) => {
-                    const ch = project.channels.find((c) => c.id === chId);
-                    if (ch) handleUpdateChannel(chId, { muted: !ch.muted });
-                  }}
-                  onToggleSolo={(chId) => {
-                    const ch = project.channels.find((c) => c.id === chId);
-                    if (ch) handleUpdateChannel(chId, { solo: !ch.solo });
-                  }}
-                />
-              )}
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="hidden md:inline text-[10px] text-[#8E939E] truncate max-w-[160px]">
+                    {activePattern.name} · {selectedChannel.name}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setBottomOpen(false)}
+                    aria-label="Chiudi editor inferiore"
+                    title="Chiudi pannello inferiore"
+                    className="p-0.5 rounded-[3px] text-[#8E939E] hover:text-white hover:bg-[#353740]"
+                  >
+                    <X className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
 
-              {activeView === 'synth' && (
-                <SynthView
-                  channel={selectedChannel}
-                  channels={project.channels}
-                  onSelectChannel={setSelectedChannelId}
-                  onUpdateSynth={handleUpdateSynth}
-                  onPreviewNote={(ch, pitch) => audioEngine.previewNote(ch, pitch ?? 60, 0.85)}
-                />
-              )}
-            </>
+              {/* Active Editor Body */}
+              <div className="flex flex-1 min-h-0 min-w-0">
+                {bottomEditor === 'pianoroll' && (
+                  <PianoRoll
+                    channel={selectedChannel}
+                    channels={project.channels}
+                    pattern={activePattern}
+                    rootNote={project.rootNote}
+                    scale={project.scale}
+                    currentStep={currentStep}
+                    isPlaying={isPlaying}
+                    onSelectChannel={setSelectedChannelId}
+                    onPreviewNote={(ch, pitch, vel) => audioEngine.previewNote(ch, pitch, vel)}
+                    onAddNotes={(notes) =>
+                      commitProject((prev) =>
+                        addNotesToPattern(prev, activePattern.id, selectedChannel.id, notes)
+                      )
+                    }
+                    onRemoveNote={(noteId) =>
+                      commitProject((prev) =>
+                        removeNoteFromPattern(prev, activePattern.id, selectedChannel.id, noteId)
+                      )
+                    }
+                    onUpdateNote={(noteId, patch) =>
+                      setProject((prev) =>
+                        updateNoteInPattern(prev, activePattern.id, selectedChannel.id, noteId, patch)
+                      )
+                    }
+                    onClearNotes={() =>
+                      commitProject((prev) => ({
+                        ...prev,
+                        patterns: prev.patterns.map((pat) => {
+                          if (pat.id !== activePattern.id) return pat;
+                          const existing =
+                            pat.channels[selectedChannel.id] ??
+                            createEmptyPatternChannel(pat.lengthSteps);
+                          return {
+                            ...pat,
+                            channels: {
+                              ...pat.channels,
+                              [selectedChannel.id]: { ...existing, notes: [] },
+                            },
+                          };
+                        }),
+                      }))
+                    }
+                    onScaleChange={(rootNote: number, scale: ScaleType) =>
+                      setProject((prev) => ({ ...prev, rootNote, scale }))
+                    }
+                    onQuantizeNotes={(snap) =>
+                      commitProject((prev) => ({
+                        ...prev,
+                        patterns: prev.patterns.map((pat) => {
+                          if (pat.id !== activePattern.id) return pat;
+                          const existing = pat.channels[selectedChannel.id];
+                          if (!existing) return pat;
+                          return {
+                            ...pat,
+                            channels: {
+                              ...pat.channels,
+                              [selectedChannel.id]: {
+                                ...existing,
+                                notes: existing.notes.map((n) => ({
+                                  ...n,
+                                  startStep: quantizeStep(n.startStep, snap),
+                                })),
+                              },
+                            },
+                          };
+                        }),
+                      }))
+                    }
+                  />
+                )}
+
+                {bottomEditor === 'sequencer' && (
+                  <ChannelRack
+                    project={project}
+                    pattern={activePattern}
+                    selectedChannelId={selectedChannel.id}
+                    currentStep={currentStep}
+                    isPlaying={isPlaying}
+                    onSelectChannel={setSelectedChannelId}
+                    onToggleStep={(chId, sIdx) => {
+                      commitProject((prev) =>
+                        toggleStepInProject(prev, activePattern.id, chId, sIdx)
+                      );
+                      const ch = project.channels.find((c) => c.id === chId);
+                      if (ch) audioEngine.previewNote(ch, 60, 0.8);
+                    }}
+                    onSetStepVelocity={(chId, sIdx, vel) =>
+                      setProject((prev) =>
+                        setStepVelocityInProject(prev, activePattern.id, chId, sIdx, vel)
+                      )
+                    }
+                    onToggleMute={handleToggleMute}
+                    onToggleSolo={handleToggleSolo}
+                    onUpdateChannel={handleUpdateChannel}
+                    onOpenPianoRoll={(chId) => {
+                      setSelectedChannelId(chId);
+                      setBottomEditor('pianoroll');
+                    }}
+                    onOpenSynth={(chId) => {
+                      setSelectedChannelId(chId);
+                      setBottomEditor('synth');
+                    }}
+                    onAddChannel={(type) => handleAddChannel(type)}
+                    onRemoveChannel={handleRemoveChannel}
+                    onResizePattern={(len) =>
+                      commitProject((prev) => ({
+                        ...prev,
+                        patterns: prev.patterns.map((p) =>
+                          p.id === activePattern.id ? resizePatternSteps(p, len) : p
+                        ),
+                      }))
+                    }
+                    onDuplicatePattern={() => handleDuplicatePattern(activePattern.id)}
+                    onClearPattern={handleClearPattern}
+                    onRandomizePattern={handleRandomizePattern}
+                  />
+                )}
+
+                {bottomEditor === 'mixer' && (
+                  <MixerView
+                    project={project}
+                    selectedChannelId={selectedChannel.id}
+                    onSelectChannel={setSelectedChannelId}
+                    onUpdateChannel={handleUpdateChannel}
+                    onUpdateChannelFx={handleUpdateChannelFx}
+                    onUpdateMaster={handleUpdateMaster}
+                    onToggleMute={handleToggleMute}
+                    onToggleSolo={handleToggleSolo}
+                  />
+                )}
+
+                {bottomEditor === 'synth' && (
+                  <SynthView
+                    channel={selectedChannel}
+                    channels={project.channels}
+                    onSelectChannel={setSelectedChannelId}
+                    onUpdateSynth={handleUpdateSynth}
+                    onPreviewNote={(ch, pitch) => audioEngine.previewNote(ch, pitch ?? 60, 0.85)}
+                  />
+                )}
+              </div>
+            </section>
           )}
         </div>
       </main>
 
       <BottomDock
         selectedChannel={selectedChannel}
+        musicalTyping={musicalTyping}
+        onToggleMusicalTyping={() => setMusicalTyping((m) => !m)}
         onPlayNote={(midi) => audioEngine.previewNote(selectedChannel, midi, 0.86, 0.36)}
       />
 
@@ -943,7 +889,7 @@ export default function App() {
         onClose={() => setModalOpen(false)}
         onRenameProject={(name) => setProject((prev) => ({ ...prev, name }))}
         onLoadProject={handleLoadProject}
-        onNewProject={() => handleLoadProject(createEmptyProject('Nuovo Beat Slag'))}
+        onNewProject={() => handleLoadProject(createEmptyProject('Nuovo Progetto Slag'))}
       />
     </div>
   );

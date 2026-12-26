@@ -1,6 +1,6 @@
 {
   "name": "SlagStudio",
-  "description": "Digital Audio Workstation open source nel browser con sequencer a step, piano roll, playlist, mixer con effetti, sintetizzatore polifonico ed esportazione WAV.",
+  "description": "DAW open source stile Logic Pro con importazione progetti FL Studio (.flp), Logic Pro (.logicx) e MIDI, area tracce, channel strip inspector, piano roll, step sequencer, mixer con FX ed esportazione WAV/MIDI.",
   "requestFramePermissions": [],
   "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
 }

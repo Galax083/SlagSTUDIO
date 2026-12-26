@@ -1,13 +1,5 @@
 import React, { useState } from 'react';
-import {
-  Plus,
-  Trash2,
-  Piano,
-  Shuffle,
-  Eraser,
-  Copy,
-  Sliders,
-} from 'lucide-react';
+import { Plus, Trash2, Piano, Shuffle, Eraser, Copy, Sliders } from 'lucide-react';
 import type { Channel, Pattern, ProjectData } from '../types/daw';
 import { Knob } from './Knob';
 
@@ -57,14 +49,14 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
   const [showVelocity, setShowVelocity] = useState(false);
 
   return (
-    <div className="flex flex-col flex-1 min-h-0 min-w-0 bg-[#2D353C] border border-[#1B2126]">
-      {/* Authentic FL Channel Rack Title Bar */}
-      <div className="fl-window-header h-7 px-2.5 flex items-center justify-between gap-2 shrink-0">
+    <div className="flex flex-col flex-1 min-h-0 min-w-0 bg-[#1D1E22]">
+      {/* Logic Pro Step Sequencer Sub-Toolbar */}
+      <div className="h-7 px-2.5 bg-[#26272C] border-b border-[#16171A] flex items-center justify-between gap-2 shrink-0">
         <div className="flex items-center gap-2 min-w-0">
-          <span className="text-[11px] font-semibold text-[#E2E8ED] whitespace-nowrap">
-            Channel rack — {pattern.name}
+          <span className="text-[11px] font-semibold text-[#D8DCE4] whitespace-nowrap">
+            Pattern: {pattern.name}
           </span>
-          <div className="flex items-center bg-[#283037] border border-[#1D2328] rounded-[2px] overflow-hidden text-[10px] font-mono">
+          <div className="flex items-center bg-[#1A1B1F] border border-[#141518] rounded-[4px] overflow-hidden text-[10px] font-mono">
             {[16, 32].map((len) => (
               <button
                 key={len}
@@ -72,21 +64,21 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
                 onClick={() => onResizePattern(len)}
                 className={`px-2 py-0.5 transition-colors ${
                   pattern.lengthSteps === len
-                    ? 'bg-[#FF9C38] text-[#1A1F24] font-bold'
-                    : 'text-[#A2B0BA] hover:text-white'
+                    ? 'bg-[#3B82F6] text-white font-semibold'
+                    : 'text-[#969AA6] hover:text-white'
                 }`}
               >
-                {len}
+                {len} step
               </button>
             ))}
           </div>
           <button
             type="button"
             onClick={() => setShowVelocity((v) => !v)}
-            className={`px-2 py-0.5 text-[10px] rounded-[2px] border transition-colors whitespace-nowrap ${
+            className={`px-2 py-0.5 text-[10px] rounded-[4px] border transition-colors whitespace-nowrap ${
               showVelocity
-                ? 'bg-[#72E07E]/25 border-[#72E07E] text-[#9EF0A7]'
-                : 'bg-[#2C343B] border-[#1D2328] text-[#B4C0CA] hover:text-white'
+                ? 'bg-[#34C759]/20 border-[#34C759] text-[#7AF09A]'
+                : 'bg-[#2C2E35] border-[#16171A] text-[#B4B8C4] hover:text-white'
             }`}
           >
             Velocity
@@ -97,8 +89,7 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
           <button
             type="button"
             onClick={onDuplicatePattern}
-            title="Duplica Pattern"
-            className="flex items-center gap-1 px-2 py-0.5 text-[10px] bg-[#2D363D] border border-[#1D2328] rounded-[2px] text-[#C5D0D8] hover:text-white"
+            className="flex items-center gap-1 px-2 py-0.5 text-[10px] bg-[#2D2F36] border border-[#16171A] rounded-[4px] text-[#C8CCD5] hover:text-white"
           >
             <Copy className="w-3 h-3" />
             <span className="hidden sm:inline">Duplica</span>
@@ -106,17 +97,15 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
           <button
             type="button"
             onClick={onRandomizePattern}
-            title="Genera groove casuale"
-            className="flex items-center gap-1 px-2 py-0.5 text-[10px] bg-[#2D363D] border border-[#1D2328] rounded-[2px] text-[#C5D0D8] hover:text-white"
+            className="flex items-center gap-1 px-2 py-0.5 text-[10px] bg-[#2D2F36] border border-[#16171A] rounded-[4px] text-[#C8CCD5] hover:text-white"
           >
             <Shuffle className="w-3 h-3" />
-            <span className="hidden sm:inline">Random</span>
+            <span className="hidden sm:inline">Genera Beat</span>
           </button>
           <button
             type="button"
             onClick={onClearPattern}
-            title="Svuota Pattern"
-            className="flex items-center gap-1 px-2 py-0.5 text-[10px] bg-[#2D363D] border border-[#1D2328] rounded-[2px] text-[#DF9494] hover:text-[#FF7B7B]"
+            className="flex items-center gap-1 px-2 py-0.5 text-[10px] bg-[#2D2F36] border border-[#16171A] rounded-[4px] text-[#D89494] hover:text-[#FF5E57]"
           >
             <Eraser className="w-3 h-3" />
             <span className="hidden sm:inline">Pulisci</span>
@@ -124,26 +113,26 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
         </div>
       </div>
 
-      {/* Rack Rows */}
-      <div className="flex-1 overflow-auto p-3 space-y-1.5">
-        {/* Beat Ruler */}
+      {/* Step Rows */}
+      <div className="flex-1 overflow-auto p-2.5 space-y-1">
         <div className="flex items-center gap-2 px-2 pb-0.5 min-w-max">
-          <div className="w-[274px] shrink-0 text-[9px] font-mono text-[#7E8E9B] uppercase tracking-wider">
-            Canale / Controlli
+          <div className="w-[262px] shrink-0 text-[9px] font-mono text-[#7C808C]">
+            Riga Strumento
           </div>
-          <div className="flex items-center gap-[3px]">
+          <div className="flex items-center gap-[4px]">
             {Array.from({ length: pattern.lengthSteps }, (_, idx) => (
               <div
                 key={idx}
-                className={`w-[23px] text-center text-[9px] font-mono tabular-nums ${
-                  idx % 4 === 0 ? 'text-[#DCE5EC] font-semibold' : 'text-[#677682]'
-                } ${isPlaying && currentStep === idx ? 'text-[#72E07E]' : ''}`}
+                className={`w-[24px] text-center text-[9px] font-mono tabular-nums ${
+                  idx % 4 === 0 ? 'text-[#D6D8DE] font-semibold' : 'text-[#5E626E]'
+                } ${isPlaying && currentStep === idx ? 'text-[#34C759]' : ''}`}
               >
                 {idx % 4 === 0 ? Math.floor(idx / 4) + 1 : '·'}
               </div>
             ))}
           </div>
         </div>
+
         {project.channels.map((ch) => {
           const data = pattern.channels[ch.id];
           const steps = data?.steps ?? [];
@@ -153,54 +142,41 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
           return (
             <div
               key={ch.id}
-              className={`flex items-center gap-2 px-2 py-1.5 rounded-[2px] border transition-colors min-w-max ${
+              className={`flex items-center gap-2 px-2 py-1.5 rounded-[5px] border transition-colors min-w-max ${
                 isSelected
-                  ? 'bg-[#3C464F] border-[#667480]'
-                  : 'bg-[#343D45] border-[#232A30] hover:bg-[#3A434B]'
+                  ? 'bg-[#2E3139] border-[#4A4E5B]'
+                  : 'bg-[#24252A] border-[#18191D] hover:bg-[#2A2C32]'
               }`}
             >
-              {/* Mute LED + Solo */}
+              {/* Logic M / S */}
               <div className="flex items-center gap-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => onToggleMute(ch.id)}
                   aria-label={ch.muted ? `Attiva ${ch.name}` : `Muta ${ch.name}`}
-                  title={ch.muted ? 'Canale mutato' : 'Muta canale'}
-                  className={`w-3.5 h-3.5 rounded-full border transition-colors ${
+                  className={`w-5 h-5 text-[9px] font-bold rounded-[3px] border ${
                     ch.muted
-                      ? 'bg-[#22282D] border-[#505B65]'
-                      : 'bg-[#72E07E] border-[#2C6B35]'
+                      ? 'bg-[#3B82F6] border-[#60A5FA] text-white'
+                      : 'bg-[#1C1D21] border-[#343740] text-[#8E939E] hover:text-white'
                   }`}
-                />
+                >
+                  M
+                </button>
                 <button
                   type="button"
                   onClick={() => onToggleSolo(ch.id)}
                   aria-label={`Solo ${ch.name}`}
-                  title="Solo canale"
-                  className={`w-5 h-5 text-[9px] font-bold rounded-[2px] border transition-colors ${
+                  className={`w-5 h-5 text-[9px] font-bold rounded-[3px] border ${
                     ch.solo
-                      ? 'bg-[#FF9C38] border-[#FFD09B] text-[#1A1F24]'
-                      : 'bg-[#273037] border-[#1D2328] text-[#95A3AE] hover:text-white'
+                      ? 'bg-[#E5B526] border-[#FDE047] text-[#17181B]'
+                      : 'bg-[#1C1D21] border-[#343740] text-[#8E939E] hover:text-white'
                   }`}
                 >
                   S
                 </button>
               </div>
 
-              {/* Pan / Vol Mini Knobs */}
               <div className="flex items-center gap-1.5 shrink-0">
-                <Knob
-                  label="Pan"
-                  size={24}
-                  min={-1}
-                  max={1}
-                  step={0.02}
-                  defaultValue={0}
-                  value={ch.pan}
-                  color="#95C5EB"
-                  formatValue={(v) => (v === 0 ? 'C' : v < 0 ? `L${Math.round(-v * 50)}` : `R${Math.round(v * 50)}`)}
-                  onChange={(pan) => onUpdateChannel(ch.id, { pan })}
-                />
                 <Knob
                   label="Vol"
                   size={24}
@@ -215,70 +191,59 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
                 />
               </div>
 
-              {/* FL Channel Button */}
               <button
                 type="button"
-                onClick={() => {
-                  onSelectChannel(ch.id);
-                }}
-                onDoubleClick={() => onOpenSynth(ch.id)}
-                title="Clic per selezionare · Doppio clic per aprire Synth"
-                className="relative flex items-center justify-between w-[144px] h-8 px-2.5 rounded-[2px] border border-[#1B2126] bg-[#454F58] hover:bg-[#505B65] text-left shrink-0 overflow-hidden"
+                onClick={() => onSelectChannel(ch.id)}
+                className="relative flex items-center justify-between w-[144px] h-7 px-2.5 rounded-[4px] border border-[#17181C] bg-[#303239] hover:bg-[#3A3D46] text-left shrink-0 overflow-hidden"
               >
                 <span
-                  className="absolute left-0 top-0 bottom-0 w-1.5"
+                  className="absolute left-0 top-0 bottom-0 w-1"
                   style={{ backgroundColor: ch.color }}
                 />
-                <span className="pl-1.5 text-[11px] font-semibold text-[#F0F4F7] truncate">
+                <span className="pl-1 text-[11px] font-semibold text-[#ECEEF2] truncate">
                   {ch.name}
                 </span>
-                <span
-                  className={`w-1.5 h-3.5 rounded-[1px] shrink-0 ${
-                    isSelected ? 'bg-[#72E07E]' : 'bg-[#2B3238]'
-                  }`}
-                />
               </button>
 
-              {/* Step Buttons OR Mini Piano Roll Preview */}
               {hasNotes ? (
                 <button
                   type="button"
                   onClick={() => onOpenPianoRoll(ch.id)}
-                  title="Apri nel Piano Roll per modificare le note"
-                  className="relative h-8 bg-[#232B31] border border-[#1A2024] rounded-[2px] overflow-hidden hover:border-[#72E07E] transition-colors"
-                  style={{ width: pattern.lengthSteps * 26 }}
+                  title="Apri nel Piano Roll"
+                  className="relative h-7 bg-[#17181C] border border-[#2C2F37] rounded-[4px] overflow-hidden hover:border-[#3B82F6] transition-colors"
+                  style={{ width: pattern.lengthSteps * 28 - 4 }}
                 >
                   <svg className="w-full h-full" preserveAspectRatio="none">
                     {data.notes.map((n) => {
                       const x = (n.startStep / pattern.lengthSteps) * 100;
                       const w = Math.max(2, (n.duration / pattern.lengthSteps) * 100);
-                      const y = (1 - Math.max(0, Math.min(1, (n.pitch - 32) / 52))) * 78 + 8;
+                      const y = (1 - Math.max(0, Math.min(1, (n.pitch - 32) / 52))) * 74 + 10;
                       return (
                         <rect
                           key={n.id}
                           x={`${x}%`}
                           y={`${y}%`}
                           width={`${w}%`}
-                          height="12%"
-                          rx="1"
-                          fill="#B4E3B7"
+                          height="14%"
+                          rx="1.5"
+                          fill="#39C16C"
                         />
                       );
                     })}
                   </svg>
                   {isPlaying && (
                     <div
-                      className="absolute top-0 bottom-0 w-[2px] bg-[#72E07E]"
+                      className="absolute top-0 bottom-0 w-[1.5px] bg-white"
                       style={{ left: `${(currentStep / pattern.lengthSteps) * 100}%` }}
                     />
                   )}
                 </button>
               ) : (
-                <div className="flex items-center gap-[3px]">
+                <div className="flex items-center gap-[4px]">
                   {steps.map((step, sIdx) => {
                     const beatGroup = Math.floor(sIdx / 4) % 2;
                     const isCurrent = isPlaying && currentStep === sIdx;
-                    const inactiveBg = beatGroup === 0 ? '#505962' : '#5F4B4E';
+                    const inactiveBg = beatGroup === 0 ? '#2E3037' : '#25272D';
 
                     return (
                       <div key={sIdx} className="flex flex-col items-center gap-0.5">
@@ -287,14 +252,14 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
                           onClick={() => onToggleStep(ch.id, sIdx)}
                           aria-label={`${ch.name} step ${sIdx + 1}`}
                           aria-pressed={step.active}
-                          className={`w-[23px] h-[30px] rounded-[2px] border transition-transform active:scale-95 ${
+                          className={`w-[24px] h-[26px] rounded-[4px] border transition-transform active:scale-95 ${
                             isCurrent
-                              ? 'border-[#72E07E] ring-1 ring-[#72E07E]/60'
-                              : 'border-[#1E2429]'
+                              ? 'border-white ring-1 ring-white/50'
+                              : 'border-[#15161A]'
                           }`}
                           style={{
                             backgroundColor: step.active ? ch.color : inactiveBg,
-                            opacity: step.active ? 0.5 + step.velocity * 0.5 : 1,
+                            opacity: step.active ? 0.55 + step.velocity * 0.45 : 1,
                           }}
                         />
                         {showVelocity && (
@@ -308,7 +273,7 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
                             onChange={(e) =>
                               onSetStepVelocity(ch.id, sIdx, Number(e.target.value))
                             }
-                            className="w-[23px] h-2 accent-[#FF9C38] cursor-pointer"
+                            className="w-[24px] h-2 accent-[#3B82F6] cursor-pointer"
                           />
                         )}
                       </div>
@@ -317,23 +282,22 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
                 </div>
               )}
 
-              {/* Quick Actions */}
               <div className="flex items-center gap-1 pl-1 shrink-0">
                 <button
                   type="button"
                   onClick={() => onOpenPianoRoll(ch.id)}
-                  title="Apri Piano Roll"
+                  title="Piano Roll"
                   aria-label={`Piano Roll ${ch.name}`}
-                  className="p-1.5 rounded-[2px] bg-[#283037] border border-[#1D2328] text-[#A9B8C4] hover:text-[#B4E3B7]"
+                  className="p-1 rounded-[4px] bg-[#1E1F24] border border-[#32353E] text-[#9EA3AE] hover:text-[#60A5FA]"
                 >
                   <Piano className="w-3.5 h-3.5" />
                 </button>
                 <button
                   type="button"
                   onClick={() => onOpenSynth(ch.id)}
-                  title="Apri Sintetizzatore"
-                  aria-label={`Synth ${ch.name}`}
-                  className="p-1.5 rounded-[2px] bg-[#283037] border border-[#1D2328] text-[#A9B8C4] hover:text-[#FF9C38]"
+                  title="Smart Controls"
+                  aria-label={`Smart Controls ${ch.name}`}
+                  className="p-1 rounded-[4px] bg-[#1E1F24] border border-[#32353E] text-[#9EA3AE] hover:text-[#34C759]"
                 >
                   <Sliders className="w-3.5 h-3.5" />
                 </button>
@@ -341,9 +305,9 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
                   <button
                     type="button"
                     onClick={() => onRemoveChannel(ch.id)}
-                    title="Elimina canale"
+                    title="Elimina traccia"
                     aria-label={`Elimina ${ch.name}`}
-                    className="p-1.5 rounded-[2px] bg-[#283037] border border-[#1D2328] text-[#9D7B7B] hover:text-[#FF7878]"
+                    className="p-1 rounded-[4px] bg-[#1E1F24] border border-[#32353E] text-[#8E6F73] hover:text-[#FF5E57]"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
@@ -353,23 +317,22 @@ export const ChannelRack: React.FC<ChannelRackProps> = ({
           );
         })}
 
-        {/* Classic FL Bottom '+' Add Channel Bar */}
-        <div className="flex items-center gap-2 pt-2">
+        <div className="flex items-center gap-2 pt-1.5">
           <button
             type="button"
             onClick={() => onAddChannel('drum')}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#364048] hover:bg-[#434F59] border border-[#1D2328] rounded-[2px] text-[11px] font-semibold text-[#DCE4EA]"
+            className="flex items-center gap-1.5 px-2.5 py-1 bg-[#2B2D34] hover:bg-[#363942] border border-[#16171B] rounded-[4px] text-[10px] font-semibold text-[#D8DCE4]"
           >
-            <Plus className="w-3.5 h-3.5 text-[#FF9C38]" />
+            <Plus className="w-3 h-3 text-[#60A5FA]" />
             <span>Aggiungi Drum</span>
           </button>
           <button
             type="button"
             onClick={() => onAddChannel('synth')}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-[#364048] hover:bg-[#434F59] border border-[#1D2328] rounded-[2px] text-[11px] font-semibold text-[#DCE4EA]"
+            className="flex items-center gap-1.5 px-2.5 py-1 bg-[#2B2D34] hover:bg-[#363942] border border-[#16171B] rounded-[4px] text-[10px] font-semibold text-[#D8DCE4]"
           >
-            <Plus className="w-3.5 h-3.5 text-[#72E07E]" />
-            <span>Aggiungi SlagSynth</span>
+            <Plus className="w-3 h-3 text-[#34C759]" />
+            <span>Aggiungi Strumento</span>
           </button>
         </div>
       </div>
